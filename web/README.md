@@ -63,8 +63,8 @@ New-NetFirewallRule -DisplayName "Konsinyasi Flask 5000" -Direction Inbound -Pro
 
 ## Yang bisa dicoba
 
-1. **Tenan** — alur lengkap: **Tambah Tenan** → **Input Barang Titipan** → **Atur** pada barang untuk masuk ke Kesepakatan Barang. Juga tersedia **Atur Periode Pembayaran** (mingguan/bulanan, cutoff, jatuh tempo) dan popup **Edit** Tenan. Tenan tidak memiliki kesepakatan model/komisi.
-2. **Kesepakatan Barang** — atur model B/A dan komisi persen/tetap **per barang**. Satu Tenan boleh punya barang dengan aturan berbeda; aturan lama diarsipkan saat diubah.
+1. **Tenan** — alur lengkap: **Tambah Tenan** → tab **Input Barang** → tab **Kesepakatan Barang**. Setelah barang disimpan, halaman otomatis membuka tab Kesepakatan dengan barang baru terpilih. Juga tersedia **Atur Periode Pembayaran** dan popup **Edit** Tenan. Tenan tidak memiliki kesepakatan model/komisi.
+2. **Kesepakatan Barang** — menjadi tab di dalam menu Tenan. Atur model B/A dan komisi persen/tetap **per barang**; satu Tenan boleh punya aturan berbeda. Aturan lama diarsipkan saat diubah.
 3. **Barang Titipan** — hanya menampilkan daftar barang yang sudah ada. Untuk menambah atau mengedit barang, gunakan menu **Tenan**.
 4. **Penerimaan** — role `tenan` mengajukan titipan masuk berstatus `PENDING`; stok baru bertambah setelah admin menyetujui di Dashboard (mutasi `TERIMA`)
 5. **Penjualan** — input hingga 3 barang; komisi/margin dan hutang dihitung otomatis dari aturan barang
@@ -79,7 +79,7 @@ Semua halaman memerlukan login. Akun contoh (dibuat otomatis saat reset):
 
 | Username | Password | Role | Kewenangan |
 |---|---|---|---|
-| `admin` | `admin123` | admin | Semua menu, termasuk Tenan, Kesepakatan Barang, Penerimaan, Settlement, User |
+| `admin` | `admin123` | admin | Semua menu, termasuk Tenan (dengan tab Kesepakatan Barang), Penerimaan, Settlement, User |
 | `kasir` | `kasir123` | kasir | Dashboard, Barang (lihat), Penjualan, Kasir, Retur konsumen |
 | `manajer` | `manajer123` | manajer | Dashboard, Barang/Penjualan/Retur (lihat), Settlement |
 | `tenan1` | `tenan123` | tenan | Pengisi + pemilik data **Sukabakmi**: Input Titipan, Portal, Laporan Harian |

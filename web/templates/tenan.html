@@ -51,9 +51,9 @@
       <button type="submit" style="margin-top:8px">Simpan Periode</button>
     </form>
     <div style="margin-top:12px">
-      <a class="button secondary" href="{{ url_for('kesepakatan_barang') }}">
-        Atur Kesepakatan Barang
-      </a>
+      <button type="button" class="button secondary" onclick="bukaTabTenan('kesepakatan')">
+        Buka Tab Kesepakatan Barang
+      </button>
       <div class="muted" style="margin-top:6px">
         Kesepakatan (model & komisi) berada pada barang Tenan, bukan pada Tenan.
       </div>
@@ -62,30 +62,121 @@
 </div>
 
 <div class="card">
-  <h2>Input Barang Titipan</h2>
-  <div class="muted">Pilih Tenan, isi barangnya, lalu atur komisinya lewat tombol <strong>Atur</strong> pada daftar di bawah.</div>
-  {% if can('barang.edit') %}
-  <form method="post" action="{{ url_for('barang') }}" style="margin-top:10px">
-    <input type="hidden" name="dari" value="tenan">
-    <div class="row">
-      <div>
-        <label>Tenan</label>
-        <select name="tenan_id" required>
-          <option value="">-- pilih Tenan --</option>
-          {% for r in rows %}<option value="{{ r.id }}">{{ r.nama }} ({{ r.kode_prefix }})</option>{% endfor %}
-        </select>
+  <div class="tab-bar">
+    <button type="button" class="tab aktif" id="tab-header-input" onclick="bukaTabTenan('input')">
+      Input Barang
+    </button>
+    <button type="button" class="tab" id="tab-header-kesepakatan" onclick="bukaTabTenan('kesepakatan')">
+      Kesepakatan Barang
+    </button>
+  </div>
+
+  <div class="tab-panel aktif" id="tab-input">
+    <h2>Input Barang Titipan</h2>
+    <div class="muted">Setelah barang disimpan, halaman otomatis berpindah ke tab <strong>Kesepakatan Barang</strong> dengan barang tersebut terpilih.</div>
+    {% if can('barang.edit') %}
+    <form method="post" action="{{ url_for('barang') }}" style="margin-top:10px">
+      <input type="hidden" name="dari" value="tenan">
+      <div class="row">
+        <div>
+          <label>Tenan</label>
+          <select name="tenan_id" required>
+            <option value="">-- pilih Tenan --</option>
+            {% for r in rows %}<option value="{{ r.id }}">{{ r.nama }} ({{ r.kode_prefix }})</option>{% endfor %}
+          </select>
+        </div>
+        <div><label>Kode barang</label><input name="kode" required placeholder="SBK-019"></div>
+        <div><label>Nama barang</label><input name="nama" required></div>
+        <div><label>Harga acuan Tenan</label><input name="harga_acuan" type="number" min="0" value="0"></div>
+        <div><label>Harga jual default</label><input name="harga_jual" type="number" min="0" value="0"></div>
+        <div><label>Expired (opsional)</label><input name="expired" type="date"></div>
       </div>
-      <div><label>Kode barang</label><input name="kode" required placeholder="SBK-019"></div>
-      <div><label>Nama barang</label><input name="nama" required></div>
-      <div><label>Harga acuan Tenan</label><input name="harga_acuan" type="number" min="0" value="0"></div>
-      <div><label>Harga jual default</label><input name="harga_jual" type="number" min="0" value="0"></div>
-      <div><label>Expired (opsional)</label><input name="expired" type="date"></div>
+      <button type="submit" style="margin-top:10px">Simpan & Atur Kesepakatan</button>
+    </form>
+    {% else %}
+    <div class="muted" style="margin-top:10px">Anda hanya memiliki akses melihat data Tenan.</div>
+    {% endif %}
+  </div>
+
+  <div class="tab-panel" id="tab-kesepakatan">
+    <h2>Kesepakatan Barang</h2>
+    <div class="muted">
+      Model & komisi berlaku per barang. Satu Tenan boleh punya aturan berbeda untuk tiap barang.
+      Periode pembayaran tetap diatur di Tenan.
     </div>
-    <button type="submit" style="margin-top:10px">Simpan Barang</button>
-  </form>
-  {% else %}
-  <div class="muted" style="margin-top:10px">Anda hanya memiliki akses melihat data Tenan.</div>
-  {% endif %}
+    {% if can('barang.edit') %}
+    <form method="post" action="{{ url_for('kesepakatan_barang') }}" style="margin-top:10px">
+      <input type="hidden" name="dari" value="tenan">
+      <div class="row">
+        <div>
+          <label>Tenan</label>
+          <select id="atur-tenan" required>
+            <option value="">-- pilih Tenan --</option>
+            {% for r in rows %}<option value="{{ r.id }}">{{ r.nama }} ({{ r.kode_prefix }})</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label>Barang</label>
+          <select name="barang_id" id="atur-barang" required disabled>
+            <option value="">-- pilih Tenan dulu --</option>
+            {% for b in barang %}
+            <option value="{{ b.id }}" data-tenan="{{ b.tenan }}">{{ b.kode }} — {{ b.nama }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div>
+          <label>Model hutang</label>
+          <select name="model" id="atur-model">
+            <option value="B">B — bayar harga jual, dapat komisi</option>
+            <option value="A">A — bayar harga acuan, margin toko</option>
+          </select>
+        </div>
+        <div>
+          <label>Bentuk komisi (Model B)</label>
+          <select name="tipe_komisi" id="atur-tipe">
+            <option value="persen">Persen dari harga jual</option>
+            <option value="tetap">Nominal tetap per pcs</option>
+          </select>
+        </div>
+        <div>
+          <label>Nilai komisi</label>
+          <input name="nilai_komisi" id="atur-nilai" type="number" step="0.01" min="0" value="0">
+          <div class="muted">Persen: 20 → 20%. Tetap: 2000 → Rp 2.000/pcs</div>
+        </div>
+      </div>
+      <button type="submit" style="margin-top:10px">Simpan Kesepakatan Barang</button>
+    </form>
+    {% else %}
+    <div class="muted" style="margin-top:10px">Anda hanya memiliki akses melihat aturan.</div>
+    {% endif %}
+
+    <div style="margin-top:14px">
+      <h3>Aturan Aktif</h3>
+      {% if barang %}
+      <table>
+        <thead>
+          <tr><th>Tenan</th><th>Kode</th><th>Barang</th><th>Aturan</th></tr>
+        </thead>
+        <tbody>
+          {% for b in barang %}
+          <tr>
+            <td>{{ b.tenan }}</td>
+            <td>{{ b.kode }}</td>
+            <td>{{ b.nama }}</td>
+            <td>
+              {% if b.aturan_model == 'B' %}
+                B · {% if b.aturan_tipe == 'persen' %}{{ b.aturan_nilai }}%{% else %}Rp {{ b.aturan_nilai | rupiah }}{% endif %}
+              {% elif b.aturan_model == 'A' %}A · Margin{% else %}-{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<div class="empty">Belum ada barang.</div>{% endif %}
+    </div>
+  </div>
 </div>
 
 <div class="card">
@@ -117,7 +208,7 @@
           {% if can('barang.edit') %}
           <a class="button secondary small" href="{{ url_for('barang_edit', bid=b.id, kembali='tenan') }}">Edit</a>
           {% endif %}
-          <a class="button secondary small" href="{{ url_for('kesepakatan_barang') }}">Atur</a>
+          <a class="button secondary small" href="{{ url_for('tenan', tab='kesepakatan', barang_id=b.id) }}">Atur</a>
         </td>
       </tr>
       {% endfor %}
@@ -254,6 +345,75 @@ document.addEventListener('keydown', function (e) {
     }).join('');
     kode.value = inisial.slice(0, 10);
   });
+})();
+</script>
+
+<script>
+function bukaTabTenan(nama) {
+  var aktif = nama === 'kesepakatan' ? 'kesepakatan' : 'input';
+  document.getElementById('tab-input').classList.toggle('aktif', aktif === 'input');
+  document.getElementById('tab-kesepakatan').classList.toggle('aktif', aktif === 'kesepakatan');
+  document.getElementById('tab-header-input').classList.toggle('aktif', aktif === 'input');
+  document.getElementById('tab-header-kesepakatan').classList.toggle('aktif', aktif === 'kesepakatan');
+}
+
+(function () {
+  var params = new URLSearchParams(window.location.search);
+  if (params.get('tab') === 'kesepakatan') bukaTabTenan('kesepakatan');
+
+  var tenan = document.getElementById('atur-tenan');
+  var barang = document.getElementById('atur-barang');
+  var model = document.getElementById('atur-model');
+  var tipe = document.getElementById('atur-tipe');
+  var nilai = document.getElementById('atur-nilai');
+  if (!tenan || !barang) return;
+
+  var semua = Array.prototype.slice.call(barang.options);
+  var pilihBarang = params.get('barang_id');
+
+  function isiBarang() {
+    var namaTenan = tenan.options[tenan.selectedIndex].text.split(' (')[0];
+    barang.innerHTML = '';
+    var ada = false;
+    semua.forEach(function (opt) {
+      if (!opt.value || opt.dataset.tenan !== namaTenan) return;
+      var salinan = opt.cloneNode(true);
+      if (salinan.value === pilihBarang) salinan.selected = true;
+      barang.appendChild(salinan);
+      ada = true;
+    });
+    if (!ada) {
+      var kosong = document.createElement('option');
+      kosong.value = '';
+      kosong.textContent = '-- Tenan ini belum punya barang --';
+      barang.appendChild(kosong);
+    }
+    barang.disabled = !ada;
+  }
+
+  tenan.addEventListener('change', function () {
+    pilihBarang = '';
+    isiBarang();
+  });
+  model.addEventListener('change', function () {
+    var pakaiKomisi = model.value === 'B';
+    tipe.disabled = !pakaiKomisi;
+    nilai.disabled = !pakaiKomisi;
+  });
+
+  if (pilihBarang) {
+    for (var i = 0; i < tenan.options.length; i += 1) {
+      var namaTenan = tenan.options[i].text.split(' (')[0];
+      var cocok = semua.some(function (opt) {
+        return opt.value === pilihBarang && opt.dataset.tenan === namaTenan;
+      });
+      if (cocok) {
+        tenan.selectedIndex = i;
+        break;
+      }
+    }
+  }
+  isiBarang();
 })();
 </script>
 

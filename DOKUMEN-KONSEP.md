@@ -59,7 +59,7 @@ Konsekuensi:
 ### Termasuk
 
 - Kelola Tenan & Periode Pembayaran, termasuk edit Tenan lewat popup pada daftar Tenan: kode, nama, kontak, bank, rekening, periode, cutoff, tempo; kode barang ikut disesuaikan jika prefix diubah, riwayat tetap memakai `barang_id`. Tenan tidak punya model/komisi.
-- Atur model/komisi per barang lewat menu **Kesepakatan Barang**; form tambah/edit barang ada di tab **Tenan**. Aturan lama diarsipkan, bukan ditimpa
+- Atur model/komisi per barang lewat tab **Kesepakatan Barang** di dalam menu **Tenan**; form tambah/edit barang ada di tab **Input Barang** pada menu yang sama. Setelah input barang, tab Kesepakatan otomatis aktif dengan barang baru terpilih. Aturan lama diarsipkan, bukan ditimpa
 - Kelola Barang Titipan
 - Penerimaan titipan
 - Penjualan
@@ -220,7 +220,8 @@ Pilih Tenan + periode → rekap otomatis → DRAFT → DISETUJUI → DIBAYAR
 
 - Dashboard: pendapatan 7 hari, kartu validasi, hutang per Tenan, settlement jatuh tempo
 - Tenan: master data & periode pembayaran
-- Kesepakatan Barang + BarangTitipan (daftar baca saja)
+- Tenan: Input Barang + tab Kesepakatan Barang
+- BarangTitipan (daftar baca saja)
 - Penerimaan
 - Settlement & Laporan
 

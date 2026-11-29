@@ -27,7 +27,6 @@
       {% else %}
       {% if can('dashboard.view') %}<a href="{{ url_for('dashboard') }}">Dashboard</a>{% endif %}
       {% if can('tenan.view') %}<a href="{{ url_for('tenan') }}">Tenan</a>{% endif %}
-      {% if can('barang.view') %}<a href="{{ url_for('kesepakatan_barang') }}">Kesepakatan Barang</a>{% endif %}
       {% if can('barang.view') %}<a href="{{ url_for('barang') }}">Barang Titipan</a>{% endif %}
       {% if can('penerimaan.view') %}<a href="{{ url_for('penerimaan') }}">Penerimaan</a>{% endif %}
       {% if can('penjualan.view') %}<a href="{{ url_for('penjualan') }}">Penjualan</a>{% endif %}

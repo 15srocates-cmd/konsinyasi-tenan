@@ -7,7 +7,7 @@
   <div class="muted">
     Halaman ini hanya menampilkan barang yang sudah ada. Untuk menambah barang,
     buka menu <a href="{{ url_for('tenan') }}">Tenan</a> → <strong>Input Barang Titipan</strong>.
-    Model & komisi diatur lewat <a href="{{ url_for('kesepakatan_barang') }}">Kesepakatan Barang</a>.
+    Model & komisi diatur di tab Kesepakatan Barang pada menu <a href="{{ url_for('tenan', tab='kesepakatan') }}">Tenan</a>.
   </div>
   {% if rows %}
   <table>

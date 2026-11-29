@@ -1548,9 +1548,11 @@ def kesepakatan_barang():
     if request.method == "POST":
         if not can("barang.edit"):
             flash("Anda tidak memiliki kewenangan mengubah aturan barang.", "err")
+            if request.form.get("dari") == "tenan":
+                return redirect(url_for("tenan", tab="kesepakatan"))
             return redirect(url_for("kesepakatan_barang"))
+        barang_id = request.form.get("barang_id", "")
         try:
-            barang_id = request.form["barang_id"]
             if not db.execute(
                 "SELECT 1 FROM barang_titipan WHERE id = ?", (barang_id,)
             ).fetchone():
@@ -1563,9 +1565,11 @@ def kesepakatan_barang():
             )
             db.commit()
             flash("Aturan kesepakatan barang diperbarui", "ok")
-        except (ValueError, sqlite3.IntegrityError) as exc:
+        except (ValueError, KeyError, sqlite3.IntegrityError) as exc:
             db.rollback()
             flash(f"Gagal: {exc}", "err")
+        if request.form.get("dari") == "tenan":
+            return redirect(url_for("tenan", tab="kesepakatan", barang_id=barang_id))
         return redirect(url_for("kesepakatan_barang"))
 
     rows = db.execute(
@@ -1619,8 +1623,9 @@ def barang():
         except (sqlite3.IntegrityError, ValueError) as exc:
             db.rollback()
             flash(f"Gagal menambah barang: {exc}", "err")
-        tujuan = "tenan" if request.form.get("dari") == "tenan" else "barang"
-        return redirect(url_for(tujuan))
+        if request.form.get("dari") == "tenan":
+            return redirect(url_for("tenan", tab="kesepakatan", barang_id=bid))
+        return redirect(url_for("barang"))
 
     rows = db.execute(
         """SELECT b.*, t.nama AS tenan, COALESCE(s.qty, 0) AS stok,

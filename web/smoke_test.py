@@ -94,8 +94,14 @@ assert b"Nama Bank" in res.data and b"edit-bank" in res.data
 assert b"Atur Periode Pembayaran" in res.data
 assert b"Input Barang Titipan" in res.data
 assert b"Barang Milik Tenan" in res.data
+assert b"Kesepakatan Barang" in res.data
+assert b'name="barang_id"' in res.data
 assert b'name="dari"' in res.data
-assert b'name="model"' not in res.data, "Tenan tidak boleh mengatur model/komisi"
+
+form_tambah = res.data.split(b"<h2>Tambah Tenan</h2>", 1)[1].split(b"</form>", 1)[0]
+form_edit = res.data.split(b'id="modal-edit-tenan"', 1)[1].split(b"<script>", 1)[0]
+assert b'name="model"' not in form_tambah, "Tambah Tenan tidak boleh mengatur model/komisi"
+assert b'name="model"' not in form_edit, "Edit Tenan tidak boleh mengatur model/komisi"
 
 res = client.get("/barang")
 print("GET /barang hanya daftar ->", res.status_code)
@@ -117,7 +123,27 @@ res = client.post(
     },
 )
 print("POST input barang dari Tenan ->", res.status_code, res.headers.get("Location"))
-assert res.status_code == 302 and "/tenan" in res.headers["Location"]
+assert res.status_code == 302
+assert "/tenan?tab=kesepakatan&barang_id=" in res.headers["Location"]
+
+# Simpan kesepakatan dari tab Tenan juga kembali ke tab tersebut.
+with app.app_context():
+    bid_atur = get_db().execute(
+        "SELECT id FROM barang_titipan WHERE kode = ?", ("SBK-ALUR-001",)
+    ).fetchone()["id"]
+res = client.post(
+    "/kesepakatan-barang",
+    data={
+        "dari": "tenan",
+        "barang_id": bid_atur,
+        "model": "B",
+        "tipe_komisi": "persen",
+        "nilai_komisi": "25",
+    },
+)
+print("POST kesepakatan dari tab Tenan ->", res.status_code, res.headers.get("Location"))
+assert res.status_code == 302
+assert "/tenan?tab=kesepakatan&barang_id=" in res.headers["Location"]
 
 with app.app_context():
     db = get_db()
