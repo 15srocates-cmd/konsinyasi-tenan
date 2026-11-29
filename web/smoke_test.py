@@ -92,7 +92,32 @@ assert res.status_code == 200
 assert b"modal-edit-tenan" in res.data and b"bukaEditTenan" in res.data
 assert b"Nama Bank" in res.data and b"edit-bank" in res.data
 assert b"Atur Periode Pembayaran" in res.data
+assert b"Input Barang Titipan" in res.data
+assert b"Barang Milik Tenan" in res.data
+assert b'name="dari"' in res.data
 assert b'name="model"' not in res.data, "Tenan tidak boleh mengatur model/komisi"
+
+res = client.get("/barang")
+print("GET /barang hanya daftar ->", res.status_code)
+assert res.status_code == 200
+assert b"Daftar Barang Titipan" in res.data
+assert b"Tambah Barang Titipan" not in res.data
+assert b'name="tenan_id"' not in res.data
+
+# Input barang dari tab Tenan kembali ke tab Tenan.
+res = client.post(
+    "/barang",
+    data={
+        "dari": "tenan",
+        "tenan_id": tenan["SBK"]["id"],
+        "kode": "SBK-ALUR-001",
+        "nama": "Barang Uji Alur Tenan",
+        "harga_acuan": "3000",
+        "harga_jual": "5000",
+    },
+)
+print("POST input barang dari Tenan ->", res.status_code, res.headers.get("Location"))
+assert res.status_code == 302 and "/tenan" in res.headers["Location"]
 
 with app.app_context():
     db = get_db()

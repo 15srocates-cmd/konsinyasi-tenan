@@ -63,9 +63,9 @@ New-NetFirewallRule -DisplayName "Konsinyasi Flask 5000" -Direction Inbound -Pro
 
 ## Yang bisa dicoba
 
-1. **Tenan** — tambah Tenan dan atur **periode pembayaran** (mingguan/bulanan), cutoff, dan jatuh tempo; klik **Edit** pada baris Tenan untuk mengubah kode, nama, kontak, bank, rekening, dan periode (kode barang ikut disesuaikan bila kode diubah). Tenan tidak memiliki kesepakatan model/komisi; kesepakatan ada pada barang Tenan.
+1. **Tenan** — alur lengkap: **Tambah Tenan** → **Input Barang Titipan** → **Atur** pada barang untuk masuk ke Kesepakatan Barang. Juga tersedia **Atur Periode Pembayaran** (mingguan/bulanan, cutoff, jatuh tempo) dan popup **Edit** Tenan. Tenan tidak memiliki kesepakatan model/komisi.
 2. **Kesepakatan Barang** — atur model B/A dan komisi persen/tetap **per barang**. Satu Tenan boleh punya barang dengan aturan berbeda; aturan lama diarsipkan saat diubah.
-3. **Barang Titipan** — tambah barang dengan kode unik per Tenan; field model/komisi ikut diisi saat tambah, dan klik **Edit** untuk mengubah nama, kode, harga, expired, status aktif, maupun aturan barang
+3. **Barang Titipan** — hanya menampilkan daftar barang yang sudah ada. Untuk menambah atau mengedit barang, gunakan menu **Tenan**.
 4. **Penerimaan** — role `tenan` mengajukan titipan masuk berstatus `PENDING`; stok baru bertambah setelah admin menyetujui di Dashboard (mutasi `TERIMA`)
 5. **Penjualan** — input hingga 3 barang; komisi/margin dan hutang dihitung otomatis dari aturan barang
 6. **Retur** — retur konsumen (masuk stok atau retur Tenan) dan retur barang tak laku

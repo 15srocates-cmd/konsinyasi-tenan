@@ -1398,7 +1398,19 @@ def tenan():
              ON k.tenan_id = t.id AND k.aktif = 1
            ORDER BY t.nama"""
     ).fetchall()
-    return render_template("tenan.html", rows=rows)
+    barang = db.execute(
+        """SELECT b.*, t.nama AS tenan, COALESCE(s.qty, 0) AS stok,
+                  kb.model AS aturan_model, kb.tipe_komisi AS aturan_tipe,
+                  kb.nilai_komisi AS aturan_nilai
+           FROM barang_titipan b
+           JOIN tenan t ON t.id = b.tenan_id
+           LEFT JOIN stok_titipan s
+             ON s.barang_id = b.id AND s.tenan_id = b.tenan_id
+           LEFT JOIN kesepakatan_barang kb
+             ON kb.barang_id = b.id AND kb.aktif = 1
+           WHERE b.aktif = 1 ORDER BY t.nama, b.kode"""
+    ).fetchall()
+    return render_template("tenan.html", rows=rows, barang=barang)
 
 
 @app.route("/tenan/<tid>/edit", methods=["POST"])
@@ -1607,7 +1619,8 @@ def barang():
         except (sqlite3.IntegrityError, ValueError) as exc:
             db.rollback()
             flash(f"Gagal menambah barang: {exc}", "err")
-        return redirect(url_for("barang"))
+        tujuan = "tenan" if request.form.get("dari") == "tenan" else "barang"
+        return redirect(url_for(tujuan))
 
     rows = db.execute(
         """SELECT b.*, t.nama AS tenan, COALESCE(s.qty, 0) AS stok,
@@ -1659,7 +1672,8 @@ def barang_edit(bid):
             )
             db.commit()
             flash("Barang berhasil diperbarui.", "ok")
-            return redirect(url_for("barang"))
+            tujuan = request.form.get("kembali") or request.args.get("kembali")
+            return redirect(url_for("tenan" if tujuan == "tenan" else "barang"))
         except (sqlite3.IntegrityError, ValueError) as exc:
             db.rollback()
             flash(f"Gagal memperbarui barang: {exc}", "err")
@@ -1669,7 +1683,8 @@ def barang_edit(bid):
     ).fetchone()
     aturan = kesepakatan_barang_aktif(db, bid)
     return render_template(
-        "barang_edit.html", r=row, tenan=tenan["nama"], aturan=aturan
+        "barang_edit.html", r=row, tenan=tenan["nama"], aturan=aturan,
+        kembali=request.args.get("kembali", ""),
     )
 
 

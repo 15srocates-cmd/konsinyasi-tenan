@@ -8,6 +8,7 @@
     Tenan: <strong>{{ tenan }}</strong> — tidak bisa diubah agar data penjualan lama tetap konsisten.
   </div>
   <form method="post">
+    <input type="hidden" name="kembali" value="{{ kembali }}">
     <div class="row">
       <div><label>Kode barang</label><input name="kode" value="{{ r.kode }}" required></div>
       <div><label>Nama barang</label><input name="nama" value="{{ r.nama }}" required></div>
