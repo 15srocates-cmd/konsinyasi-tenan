@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Kesepakatan Barang{% endblock %}
+{% block content %}
+
+<div class="card">
+  <h2>Atur Kesepakatan per Barang</h2>
+  <div class="muted">
+    Model hutang dan komisi berlaku untuk <strong>satu barang</strong>.
+    Satu Tenan bisa punya beberapa barang dengan aturan berbeda.
+    Periode settlement & jatuh tempo tetap diatur per Tenan.
+  </div>
+
+  {% if can('barang.edit') %}
+  <form method="post" action="{{ url_for('kesepakatan_barang') }}" style="margin-top:12px">
+    <div class="row">
+      <div>
+        <label>Tenan</label>
+        <select id="pilih-tenan" required>
+          <option value="">-- pilih Tenan --</option>
+          {% for t in tenans %}<option value="{{ t.id }}">{{ t.nama }} ({{ t.kode_prefix }})</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Barang</label>
+        <select name="barang_id" id="pilih-barang" required disabled>
+          <option value="">-- pilih Tenan dulu --</option>
+          {% for b in barangs %}
+          <option value="{{ b.id }}" data-tenan="{{ b.tenan }}">{{ b.kode }} — {{ b.nama }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <div>
+        <label>Model hutang</label>
+        <select name="model" id="pilih-model">
+          <option value="B">B — bayar harga jual, dapat komisi</option>
+          <option value="A">A — bayar harga acuan, margin toko</option>
+        </select>
+      </div>
+      <div>
+        <label>Bentuk komisi (Model B)</label>
+        <select name="tipe_komisi" id="pilih-tipe">
+          <option value="persen">Persen dari harga jual</option>
+          <option value="tetap">Nominal tetap per pcs</option>
+        </select>
+      </div>
+      <div>
+        <label>Nilai komisi</label>
+        <input name="nilai_komisi" id="pilih-nilai" type="number" step="0.01" min="0" value="0">
+        <div class="muted">Persen: 20 → 20%. Tetap: 2000 → Rp 2.000/pcs</div>
+      </div>
+    </div>
+    <button type="submit" style="margin-top:10px">Simpan Aturan Barang</button>
+  </form>
+  {% else %}
+  <div class="muted" style="margin-top:10px">Anda hanya memiliki akses melihat aturan.</div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Aturan Aktif per Barang</h2>
+  {% if rows %}
+  <table>
+    <thead>
+      <tr>
+        <th>Tenan</th><th>Kode</th><th>Barang</th><th>Model</th>
+        <th>Komisi</th><th>Berlaku</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.tenan }}</td>
+        <td>{{ r.kode }}</td>
+        <td>{{ r.barang }}</td>
+        <td>{{ r.model or '-' }}</td>
+        <td>
+          {% if r.model == 'B' %}
+            {% if r.tipe_komisi == 'persen' %}{{ r.nilai_komisi }}%{% else %}Rp {{ r.nilai_komisi | rupiah }}{% endif %}
+          {% elif r.model == 'A' %}Margin dari acuan{% else %}-{% endif %}
+        </td>
+        <td>{{ r.berlaku_dari or '-' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">Belum ada barang.</div>{% endif %}
+</div>
+
+<script>
+(function () {
+  var tenan = document.getElementById('pilih-tenan');
+  var barang = document.getElementById('pilih-barang');
+  var model = document.getElementById('pilih-model');
+  var tipe = document.getElementById('pilih-tipe');
+  var nilai = document.getElementById('pilih-nilai');
+  if (!tenan || !barang) return;
+
+  var semua = Array.prototype.slice.call(barang.options);
+
+  function isiBarang() {
+    var namaTenan = tenan.options[tenan.selectedIndex].text.split(' (')[0];
+    barang.innerHTML = '';
+    var ada = false;
+    semua.forEach(function (opt) {
+      if (!opt.value) return;
+      if (opt.dataset.tenan !== namaTenan) return;
+      barang.appendChild(opt.cloneNode(true));
+      ada = true;
+    });
+    if (!ada) {
+      var kosong = document.createElement('option');
+      kosong.value = '';
+      kosong.textContent = '-- Tenan ini belum punya barang --';
+      barang.appendChild(kosong);
+    }
+    barang.disabled = !ada;
+  }
+
+  tenan.addEventListener('change', isiBarang);
+  model.addEventListener('change', function () {
+    var pakaiKomisi = model.value === 'B';
+    tipe.disabled = !pakaiKomisi;
+    nilai.disabled = !pakaiKomisi;
+  });
+})();
+</script>
+
+{% endblock %}

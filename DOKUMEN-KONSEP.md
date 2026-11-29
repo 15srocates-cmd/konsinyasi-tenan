@@ -10,8 +10,8 @@
 |---|---|
 | Istilah pemasok | **Tenan** |
 | Model hutang utama | **Model B**: toko bayar harga jual, Tenan memberi komisi |
-| Model alternatif | **Model A** per Tenan, lewat Kesepakatan |
-| Bentuk komisi Model B | **Persen dari harga jual** atau **nominal tetap per pcs**, sesuai Kesepakatan |
+| Model alternatif | **Model A** per barang, lewat Kesepakatan Barang |
+| Bentuk komisi Model B | **Persen dari harga jual** atau **nominal tetap per pcs**, sesuai Kesepakatan Barang |
 | Harga jual | **Ditentukan toko**, bebas berubah |
 | Harga acuan Tenan | **Tetap dicatat** (informasi + cadangan Model A) |
 | Retur ke Tenan | **Selalu diterima** |
@@ -43,7 +43,8 @@ Konsekuensi:
 | Istilah | Arti |
 |---|---|
 | Tenan | Pemilik barang / principal |
-| Kesepakatan | Aturan komisi, periode, dan pembayaran per Tenan |
+| Kesepakatan Tenan | Periode, cutoff, dan jatuh tempo pembayaran per Tenan |
+| Kesepakatan Barang | Model hutang & komisi per barang (bisa beda dalam satu Tenan) |
 | Titipan | Barang yang dikirim Tenan ke toko |
 | Penerimaan | Nota saat barang titipan datang |
 | Mutasi | Catatan setiap perubahan qty, append-only |
@@ -57,7 +58,8 @@ Konsekuensi:
 
 ### Termasuk
 
-- Kelola Tenan & Kesepakatan, termasuk edit Tenan lewat popup pada daftar Tenan: kode, nama, kontak, model, komisi, periode, tempo; kode barang ikut disesuaikan jika prefix diubah, riwayat tetap memakai `barang_id`
+- Kelola Tenan & Kesepakatan, termasuk edit Tenan lewat popup pada daftar Tenan: kode, nama, kontak, bank, rekening, periode, cutoff, tempo; kode barang ikut disesuaikan jika prefix diubah, riwayat tetap memakai `barang_id`
+- Atur model/komisi per barang lewat form tambah/edit barang atau menu **Kesepakatan Barang**; aturan lama diarsipkan, bukan ditimpa
 - Kelola Barang Titipan
 - Penerimaan titipan
 - Penjualan
@@ -87,7 +89,7 @@ Konsekuensi:
 ### 5.1 Model B — default
 
 ```
-Komisi per unit       = sesuai Kesepakatan (persen × harga jual, atau nominal tetap)
+Komisi per unit       = sesuai Kesepakatan Barang (persen × harga jual, atau nominal tetap)
 Hutang per unit       = harga_jual - komisi_per_unit
 Yang dibayar ke Tenan = Total Penjualan - Total Komisi + Koreksi
 ```
@@ -100,7 +102,7 @@ Hutang per unit       = harga_jual - margin = harga_acuan_tenan
 Yang dibayar ke Tenan = Total Penjualan - Margin + Koreksi
 ```
 
-Model A memakai `harga_acuan_tenan_saat_jual` untuk menghitung margin. Komisi Kesepakatan tidak dipakai.
+Model A memakai `harga_acuan_tenan_saat_jual` untuk menghitung margin. Komisi Kesepakatan Barang tidak dipakai.
 
 > Kedua model memakai **satu rumus**: `hutang per unit = harga_jual - komisi_per_unit`.
 > Bedanya hanya isi `komisi_per_unit`: Model B = komisi, Model A = margin.
@@ -140,7 +142,7 @@ Periode settlement = rentang transaksi yang direkap dan ditagihkan ke Tenan.
 
 - **Default: mingguan** (Senin–Minggu, dibayar Senin berikutnya)
 - **Opsi: bulanan** (1–akhir bulan, dibayar tanggal 5 berikutnya)
-- Diatur per Tenan lewat Kesepakatan
+- Diatur per Tenan lewat Kesepakatan Tenan
 
 Periode settlement **berbeda** dengan tanggal jatuh tempo:
 
@@ -171,7 +173,7 @@ Pilih Tenan → input kode/nama barang → qty → (opsional expired) → Simpan
 
 ```
 Pilih Tenan → cari barang → qty → sistem ambil harga jual aktif
-→ hitung komisi sesuai Kesepakatan → Simpan
+→ hitung komisi sesuai Kesepakatan Barang → Simpan
 → Mutasi JUAL (-qty), hutang & komisi terbentuk
 ```
 
@@ -197,7 +199,8 @@ Pilih Tenan + periode → rekap otomatis → DRAFT → DISETUJUI → DIBAYAR
 | Entitas | Field penting |
 |---|---|
 | **Tenan** | `kode_prefix` (unik, bisa diedit lewat popup), nama, kontak, rekening, aktif — perubahan prefix ikut memperbarui kode barang Tenan tersebut |
-| **KesepakatanTenan** | `tenan_id`, `model (B/A)`, `tipe_komisi`, `nilai_komisi`, `periode_settlement (mingguan/bulanan)`, `cutoff`, `jatuh_tempo`, `berlaku_dari`, aktif |
+| **KesepakatanTenan** | `tenan_id`, `periode_settlement (mingguan/bulanan)`, `cutoff`, `jatuh_tempo`, `berlaku_dari`, aktif |
+| **KesepakatanBarang** | `barang_id`, `model (B/A)`, `tipe_komisi`, `nilai_komisi`, `berlaku_dari`, aktif — hanya satu aturan aktif per barang |
 | **BarangTitipan** | `tenan_id`, `kode`, nama, `harga_acuan_tenan`, expired, aktif — unik `(tenan_id, kode)` |
 | **Penerimaan** | `tenan_id`, tanggal, nomor |
 | **PenerimaanItem** | `barang_id`, qty, expired, `harga_acuan_saat_terima` |

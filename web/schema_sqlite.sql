@@ -47,12 +47,11 @@ CREATE TABLE IF NOT EXISTS migrasi (
   dijalankan_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Aturan settlement (periode & jatuh tempo) berlaku per Tenan.
+-- Model/komisi sekarang diatur per barang lewat kesepakatan_barang.
 CREATE TABLE IF NOT EXISTS kesepakatan_tenan (
   id                 TEXT PRIMARY KEY,
   tenan_id           TEXT NOT NULL REFERENCES tenan(id),
-  model              TEXT NOT NULL DEFAULT 'B' CHECK (model IN ('B','A')),
-  tipe_komisi        TEXT NOT NULL DEFAULT 'persen' CHECK (tipe_komisi IN ('persen','tetap')),
-  nilai_komisi       REAL NOT NULL DEFAULT 0 CHECK (nilai_komisi >= 0),
   periode_settlement TEXT NOT NULL DEFAULT 'mingguan'
                        CHECK (periode_settlement IN ('mingguan','bulanan')),
   cutoff             TEXT NOT NULL DEFAULT 'minggu',
@@ -79,6 +78,23 @@ CREATE TABLE IF NOT EXISTS barang_titipan (
   updated_at        TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE (tenan_id, kode)
 );
+
+-- Aturan hutang/komisi berlaku per barang, sehingga satu Tenan bisa punya
+-- beberapa barang dengan model atau komisi berbeda.
+CREATE TABLE IF NOT EXISTS kesepakatan_barang (
+  id            TEXT PRIMARY KEY,
+  barang_id     TEXT NOT NULL REFERENCES barang_titipan(id),
+  model         TEXT NOT NULL DEFAULT 'B' CHECK (model IN ('B','A')),
+  tipe_komisi   TEXT NOT NULL DEFAULT 'persen' CHECK (tipe_komisi IN ('persen','tetap')),
+  nilai_komisi  REAL NOT NULL DEFAULT 0 CHECK (nilai_komisi >= 0),
+  berlaku_dari  TEXT NOT NULL DEFAULT CURRENT_DATE,
+  aktif         INTEGER NOT NULL DEFAULT 1,
+  created_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_kesepakatan_barang_aktif
+  ON kesepakatan_barang(barang_id) WHERE aktif = 1;
 
 CREATE TABLE IF NOT EXISTS stok_titipan (
   tenan_id   TEXT NOT NULL REFERENCES tenan(id),

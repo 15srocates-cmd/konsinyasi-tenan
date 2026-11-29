@@ -584,6 +584,37 @@ def init_db(reset: bool = False) -> None:
                 (bank.strip(), nomor.strip(), r["id"]),
             )
 
+    # Migrasi: model/komisi dulu berlaku per Tenan, sekarang per barang.
+    # Salin aturan lama ke tiap barang supaya transaksi tidak berubah.
+    ada_tabel_baru = db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+        ("kesepakatan_barang",),
+    ).fetchone()
+    if ada_tabel_baru:
+        kolom_ks_tenan = {
+            r["name"] for r in db.execute("PRAGMA table_info(kesepakatan_tenan)")
+        }
+        punya_aturan_lama = {"model", "tipe_komisi", "nilai_komisi"} <= kolom_ks_tenan
+        for b in db.execute("SELECT id, tenan_id FROM barang_titipan").fetchall():
+            if kesepakatan_barang_aktif(db, b["id"]):
+                continue
+            ks_lama = None
+            if punya_aturan_lama:
+                ks_lama = db.execute(
+                    """SELECT model, tipe_komisi, nilai_komisi
+                       FROM kesepakatan_tenan
+                       WHERE tenan_id = ? AND aktif = 1
+                       ORDER BY berlaku_dari DESC LIMIT 1""",
+                    (b["tenan_id"],),
+                ).fetchone()
+            if ks_lama:
+                set_kesepakatan_barang(
+                    db, b["id"], ks_lama["model"],
+                    ks_lama["tipe_komisi"], ks_lama["nilai_komisi"],
+                )
+            else:
+                pastikan_kesepakatan_barang(db, b["id"], b["tenan_id"])
+
     seed_permissions(db)
 
     # Database lama menyimpan tenan|penerimaan.view = 0. Aktifkan hak-hak baru
@@ -617,6 +648,7 @@ def init_db(reset: bool = False) -> None:
 # ------------------------------------------------------------------
 
 def kesepakatan_aktif(db, tenan_id: str):
+    """Aturan settlement (periode & jatuh tempo) yang aktif untuk Tenan."""
     return db.execute(
         """SELECT * FROM kesepakatan_tenan
            WHERE tenan_id = ? AND aktif = 1
@@ -625,14 +657,62 @@ def kesepakatan_aktif(db, tenan_id: str):
     ).fetchone()
 
 
+def kesepakatan_barang_aktif(db, barang_id: str):
+    """Aturan hutang/komisi yang aktif untuk satu barang."""
+    return db.execute(
+        """SELECT * FROM kesepakatan_barang
+           WHERE barang_id = ? AND aktif = 1
+           ORDER BY berlaku_dari DESC LIMIT 1""",
+        (barang_id,),
+    ).fetchone()
+
+
+def set_kesepakatan_barang(db, barang_id: str, model: str, tipe: str, nilai):
+    """Simpan aturan baru untuk barang; aturan lama diarsipkan."""
+    if model not in ("A", "B") or tipe not in ("persen", "tetap"):
+        raise ValueError("Model atau bentuk komisi tidak valid")
+    nilai = float(nilai or 0)
+    if nilai < 0 or (tipe == "persen" and nilai > 100):
+        raise ValueError("Nilai komisi tidak valid")
+    db.execute(
+        "UPDATE kesepakatan_barang SET aktif = 0 WHERE barang_id = ? AND aktif = 1",
+        (barang_id,),
+    )
+    db.execute(
+        """INSERT INTO kesepakatan_barang
+           (id, barang_id, model, tipe_komisi, nilai_komisi)
+           VALUES (?, ?, ?, ?, ?)""",
+        (uid(), barang_id, model, tipe, nilai),
+    )
+
+
+def pastikan_kesepakatan_barang(db, barang_id: str, tenan_id: str):
+    """Buat aturan default jika barang belum punya aturan aktif."""
+    if kesepakatan_barang_aktif(db, barang_id):
+        return
+    contoh = db.execute(
+        """SELECT kb.model, kb.tipe_komisi, kb.nilai_komisi
+           FROM kesepakatan_barang kb
+           JOIN barang_titipan b ON b.id = kb.barang_id
+           WHERE b.tenan_id = ? AND kb.aktif = 1
+           ORDER BY kb.created_at LIMIT 1""",
+        (tenan_id,),
+    ).fetchone()
+    if contoh:
+        model, tipe, nilai = contoh["model"], contoh["tipe_komisi"], contoh["nilai_komisi"]
+    else:
+        model, tipe, nilai = "B", "persen", 0
+    set_kesepakatan_barang(db, barang_id, model, tipe, nilai)
+
+
 def hitung_komisi(ks, harga_jual: int, harga_acuan: int):
     """Kembalikan (komisi_per_unit, tipe_yang_disimpan).
 
-    Model B: komisi sesuai kesepakatan.
+    Model B: komisi sesuai aturan barang.
     Model A: komisi = margin = harga jual - harga acuan.
     """
     if ks is None:
-        raise ValueError("Tenan belum punya Kesepakatan aktif")
+        raise ValueError("Barang belum punya aturan kesepakatan aktif")
     if ks["model"] == "A":
         return int(harga_jual - harga_acuan), "tetap"
     if ks["tipe_komisi"] == "persen":
@@ -709,6 +789,7 @@ def catat_penerimaan(db, tenan_id, nomor, tanggal, items, catatan="",
             barang = db.execute(
                 "SELECT * FROM barang_titipan WHERE id = ?", (bid,)
             ).fetchone()
+            pastikan_kesepakatan_barang(db, bid, tenan_id)
             if status == "DISETUJUI":
                 db.execute(
                     "UPDATE barang_titipan SET aktif = 1 WHERE id = ?", (bid,)
@@ -819,7 +900,10 @@ def catat_penjualan(db, nomor, tanggal, kasir, items, metode="tunai",
         if qty > stok:
             raise ValueError(f"Stok {barang['kode']} hanya {stok}")
 
-        ks = kesepakatan_aktif(db, barang["tenan_id"])
+        ks = kesepakatan_barang_aktif(db, barang["id"])
+        if ks is None:
+            pastikan_kesepakatan_barang(db, barang["id"], barang["tenan_id"])
+            ks = kesepakatan_barang_aktif(db, barang["id"])
         komisi, tipe = hitung_komisi(ks, harga, barang["harga_acuan_tenan"])
         hutang = harga - komisi
 
@@ -1028,19 +1112,19 @@ def seed_data(db):
         )
 
     by_kode = {r["kode_prefix"]: r["id"] for r in db.execute("SELECT * FROM tenan")}
+    # Periode settlement tetap berlaku per Tenan.
     kesepakatans = [
-        (by_kode["SD"], "B", "persen", 20, "mingguan", "minggu", "senin"),
-        (by_kode["MN"], "B", "tetap", 2000, "bulanan", "akhir_bulan", "5"),
-        (by_kode["BJ"], "A", "tetap", 0, "mingguan", "minggu", "senin"),
-        (by_kode["SBK"], "B", "persen", 20, "mingguan", "minggu", "senin"),
+        (by_kode["SD"], "mingguan", "minggu", "senin"),
+        (by_kode["MN"], "bulanan", "akhir_bulan", "5"),
+        (by_kode["BJ"], "mingguan", "minggu", "senin"),
+        (by_kode["SBK"], "mingguan", "minggu", "senin"),
     ]
-    for tenan_id, model, tipe, nilai, periode, cutoff, tempo in kesepakatans:
+    for tenan_id, periode, cutoff, tempo in kesepakatans:
         db.execute(
             """INSERT INTO kesepakatan_tenan
-               (id, tenan_id, model, tipe_komisi, nilai_komisi,
-                periode_settlement, cutoff, jatuh_tempo)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (uid(), tenan_id, model, tipe, nilai, periode, cutoff, tempo),
+               (id, tenan_id, periode_settlement, cutoff, jatuh_tempo)
+               VALUES (?, ?, ?, ?, ?)""",
+            (uid(), tenan_id, periode, cutoff, tempo),
         )
 
     # Barang lama dipertahankan sebagai data uji Model A/B, tapi disembunyikan
@@ -1084,6 +1168,20 @@ def seed_data(db):
         )
 
     by_barang = {r["kode"]: r for r in db.execute("SELECT * FROM barang_titipan")}
+
+    # Aturan komisi sekarang berbeda per barang (bukan lagi per Tenan).
+    aturan_contoh = {
+        by_kode["SD"]: ("B", "persen", 20),
+        by_kode["MN"]: ("B", "tetap", 2000),
+        by_kode["BJ"]: ("A", "tetap", 0),
+        by_kode["SBK"]: ("B", "persen", 20),
+    }
+    for kode, b in by_barang.items():
+        model, tipe, nilai = aturan_contoh[b["tenan_id"]]
+        if kode == "SBK-018":
+            nilai = 15  # contoh komisi berbeda di dalam satu Tenan
+        set_kesepakatan_barang(db, b["id"], model, tipe, nilai)
+
     penerimaan_seed = [("SD", "SD-001", 100), ("SD", "SD-002", 50),
                        ("MN", "MN-001", 80), ("BJ", "BJ-001", 60)]
     for kode, _, _ in produk_sbk:
@@ -1294,8 +1392,7 @@ def tenan():
         return redirect(url_for("tenan"))
 
     rows = db.execute(
-        """SELECT t.*, k.model, k.tipe_komisi, k.nilai_komisi,
-                  k.periode_settlement, k.jatuh_tempo
+        """SELECT t.*, k.periode_settlement, k.cutoff, k.jatuh_tempo
            FROM tenan t
            LEFT JOIN kesepakatan_tenan k
              ON k.tenan_id = t.id AND k.aktif = 1
@@ -1316,24 +1413,15 @@ def tenan_edit(tid):
 
     kode = request.form.get("kode_prefix", "").strip().upper()
     nama = request.form.get("nama", "").strip()
-    model = request.form.get("model", "B")
-    tipe = request.form.get("tipe_komisi", "persen")
     periode = request.form.get("periode_settlement", "mingguan")
+    cutoff = request.form.get("cutoff", "minggu").strip() or "minggu"
     tempo = request.form.get("jatuh_tempo", "senin").strip() or "senin"
 
     if not kode or not nama:
         flash("Kode dan nama Tenan wajib diisi.", "err")
         return redirect(url_for("tenan"))
-    if model not in ("A", "B") or tipe not in ("persen", "tetap") \
-            or periode not in ("mingguan", "bulanan"):
-        flash("Model, bentuk komisi, atau periode tidak valid.", "err")
-        return redirect(url_for("tenan"))
-    try:
-        nilai = float(request.form.get("nilai_komisi") or 0)
-        if nilai < 0:
-            raise ValueError("negatif")
-    except ValueError:
-        flash("Nilai komisi harus berupa angka.", "err")
+    if periode not in ("mingguan", "bulanan"):
+        flash("Periode settlement tidak valid.", "err")
         return redirect(url_for("tenan"))
 
     try:
@@ -1389,19 +1477,17 @@ def tenan_edit(tid):
         if kes:
             db.execute(
                 """UPDATE kesepakatan_tenan
-                      SET model = ?, tipe_komisi = ?, nilai_komisi = ?,
-                          periode_settlement = ?, jatuh_tempo = ?,
+                      SET periode_settlement = ?, cutoff = ?, jatuh_tempo = ?,
                           updated_at = CURRENT_TIMESTAMP
                     WHERE id = ?""",
-                (model, tipe, nilai, periode, tempo, kes["id"]),
+                (periode, cutoff, tempo, kes["id"]),
             )
         else:
             db.execute(
                 """INSERT INTO kesepakatan_tenan
-                   (id, tenan_id, model, tipe_komisi, nilai_komisi,
-                    periode_settlement, cutoff, jatuh_tempo, berlaku_dari)
-                   VALUES (?, ?, ?, ?, ?, ?, 'minggu', ?, CURRENT_DATE)""",
-                (uid(), tid, model, tipe, nilai, periode, tempo),
+                   (id, tenan_id, periode_settlement, cutoff, jatuh_tempo, berlaku_dari)
+                   VALUES (?, ?, ?, ?, ?, CURRENT_DATE)""",
+                (uid(), tid, periode, cutoff, tempo),
             )
 
         db.commit()
@@ -1415,26 +1501,78 @@ def tenan_edit(tid):
 @app.route("/kesepakatan", methods=["POST"])
 @permission_required("tenan.edit")
 def kesepakatan():
+    """Perbarui periode settlement & jatuh tempo (berlaku per Tenan)."""
     db = get_db()
     tenan_id = request.form["tenan_id"]
+    periode = request.form.get("periode_settlement", "mingguan")
+    if periode not in ("mingguan", "bulanan"):
+        flash("Periode settlement tidak valid.", "err")
+        return redirect(url_for("tenan"))
     db.execute(
         "UPDATE kesepakatan_tenan SET aktif = 0 WHERE tenan_id = ? AND aktif = 1",
         (tenan_id,),
     )
     db.execute(
         """INSERT INTO kesepakatan_tenan
-           (id, tenan_id, model, tipe_komisi, nilai_komisi,
-            periode_settlement, cutoff, jatuh_tempo)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-        (uid(), tenan_id, request.form["model"], request.form["tipe_komisi"],
-         float(request.form.get("nilai_komisi") or 0),
-         request.form["periode_settlement"],
-         request.form.get("cutoff") or "minggu",
-         request.form.get("jatuh_tempo") or "senin"),
+           (id, tenan_id, periode_settlement, cutoff, jatuh_tempo)
+           VALUES (?, ?, ?, ?, ?)""",
+        (
+            uid(), tenan_id, periode,
+            request.form.get("cutoff") or "minggu",
+            request.form.get("jatuh_tempo") or "senin",
+        ),
     )
     db.commit()
-    flash("Kesepakatan diperbarui", "ok")
+    flash("Periode settlement diperbarui", "ok")
     return redirect(url_for("tenan"))
+
+
+@app.route("/kesepakatan-barang", methods=["GET", "POST"])
+@permission_required("barang.view")
+def kesepakatan_barang():
+    """Atur model/komisi per barang (bisa berbeda dalam satu Tenan)."""
+    db = get_db()
+    if request.method == "POST":
+        if not can("barang.edit"):
+            flash("Anda tidak memiliki kewenangan mengubah aturan barang.", "err")
+            return redirect(url_for("kesepakatan_barang"))
+        try:
+            barang_id = request.form["barang_id"]
+            if not db.execute(
+                "SELECT 1 FROM barang_titipan WHERE id = ?", (barang_id,)
+            ).fetchone():
+                raise ValueError("Barang tidak ditemukan")
+            set_kesepakatan_barang(
+                db, barang_id,
+                request.form.get("model", "B"),
+                request.form.get("tipe_komisi", "persen"),
+                request.form.get("nilai_komisi", 0),
+            )
+            db.commit()
+            flash("Aturan kesepakatan barang diperbarui", "ok")
+        except (ValueError, sqlite3.IntegrityError) as exc:
+            db.rollback()
+            flash(f"Gagal: {exc}", "err")
+        return redirect(url_for("kesepakatan_barang"))
+
+    rows = db.execute(
+        """SELECT b.id, b.kode, b.nama AS barang, t.nama AS tenan,
+                  kb.model, kb.tipe_komisi, kb.nilai_komisi, kb.berlaku_dari
+           FROM barang_titipan b
+           JOIN tenan t ON t.id = b.tenan_id
+           LEFT JOIN kesepakatan_barang kb
+             ON kb.barang_id = b.id AND kb.aktif = 1
+           ORDER BY t.nama, b.kode"""
+    ).fetchall()
+    tenans = db.execute("SELECT * FROM tenan WHERE aktif = 1 ORDER BY nama").fetchall()
+    barangs = db.execute(
+        """SELECT b.id, b.kode, b.nama, t.nama AS tenan
+           FROM barang_titipan b JOIN tenan t ON t.id = b.tenan_id
+           ORDER BY t.nama, b.kode"""
+    ).fetchall()
+    return render_template(
+        "kesepakatan_barang.html", rows=rows, tenans=tenans, barangs=barangs
+    )
 
 
 @app.route("/barang", methods=["GET", "POST"])
@@ -1446,28 +1584,40 @@ def barang():
             flash("Anda tidak memiliki kewenangan untuk menambah barang.", "err")
             return redirect(url_for("barang"))
         try:
+            bid = uid()
+            tenan_id = request.form["tenan_id"]
             db.execute(
                 """INSERT INTO barang_titipan
                    (id, tenan_id, kode, nama, harga_acuan_tenan, harga_jual, expired)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (uid(), request.form["tenan_id"], request.form["kode"].strip().upper(),
+                (bid, tenan_id, request.form["kode"].strip().upper(),
                  request.form["nama"].strip(), int(request.form.get("harga_acuan") or 0),
                  int(request.form.get("harga_jual") or 0),
                  request.form.get("expired") or None),
             )
+            set_kesepakatan_barang(
+                db, bid,
+                request.form.get("model", "B"),
+                request.form.get("tipe_komisi", "persen"),
+                request.form.get("nilai_komisi", 0),
+            )
             db.commit()
             flash("Barang ditambahkan", "ok")
-        except (sqlite3.IntegrityError, ValueError):
+        except (sqlite3.IntegrityError, ValueError) as exc:
             db.rollback()
-            flash("Gagal menambah barang (kode duplikat?)", "err")
+            flash(f"Gagal menambah barang: {exc}", "err")
         return redirect(url_for("barang"))
 
     rows = db.execute(
-        """SELECT b.*, t.nama AS tenan, COALESCE(s.qty, 0) AS stok
+        """SELECT b.*, t.nama AS tenan, COALESCE(s.qty, 0) AS stok,
+                  kb.model AS aturan_model, kb.tipe_komisi AS aturan_tipe,
+                  kb.nilai_komisi AS aturan_nilai
            FROM barang_titipan b
            JOIN tenan t ON t.id = b.tenan_id
            LEFT JOIN stok_titipan s
              ON s.barang_id = b.id AND s.tenan_id = b.tenan_id
+           LEFT JOIN kesepakatan_barang kb
+             ON kb.barang_id = b.id AND kb.aktif = 1
            WHERE b.aktif = 1 ORDER BY t.nama, b.kode"""
     ).fetchall()
     tenans = db.execute("SELECT * FROM tenan WHERE aktif = 1 ORDER BY nama").fetchall()
@@ -1500,6 +1650,12 @@ def barang_edit(bid):
                     bid,
                 ),
             )
+            set_kesepakatan_barang(
+                db, bid,
+                request.form.get("model", "B"),
+                request.form.get("tipe_komisi", "persen"),
+                request.form.get("nilai_komisi", 0),
+            )
             db.commit()
             flash("Barang berhasil diperbarui.", "ok")
             return redirect(url_for("barang"))
@@ -1510,7 +1666,10 @@ def barang_edit(bid):
     tenan = db.execute(
         "SELECT nama FROM tenan WHERE id = ?", (row["tenan_id"],)
     ).fetchone()
-    return render_template("barang_edit.html", r=row, tenan=tenan["nama"])
+    aturan = kesepakatan_barang_aktif(db, bid)
+    return render_template(
+        "barang_edit.html", r=row, tenan=tenan["nama"], aturan=aturan
+    )
 
 
 @app.route("/penerimaan", methods=["GET", "POST"])

@@ -24,8 +24,9 @@
   </div>
 
   <div class="card">
-    <h2>Atur Kesepakatan</h2>
-    <form method="post" action="{{ url_for('kesepakatan') }}">
+    <h2>Atur Periode Settlement</h2>
+    <div class="muted">Berlaku untuk seluruh barang milik Tenan ini.</div>
+    <form method="post" action="{{ url_for('kesepakatan') }}" style="margin-top:10px">
       <div>
         <label>Tenan</label>
         <select name="tenan_id" required>
@@ -36,40 +37,25 @@
       </div>
       <div class="row">
         <div>
-          <label>Model hutang</label>
-          <select name="model">
-            <option value="B">B — bayar harga jual, dapat komisi</option>
-            <option value="A">A — bayar harga acuan, margin toko</option>
-          </select>
-        </div>
-        <div>
-          <label>Bentuk komisi (Model B)</label>
-          <select name="tipe_komisi">
-            <option value="persen">Persen dari harga jual</option>
-            <option value="tetap">Nominal tetap per pcs</option>
-          </select>
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <label>Nilai komisi</label>
-          <input name="nilai_komisi" type="number" step="0.01" value="0">
-          <div class="muted">Persen: 20 → 20%. Tetap: 2000 → Rp 2.000/pcs</div>
-        </div>
-        <div>
           <label>Periode settlement</label>
           <select name="periode_settlement">
             <option value="mingguan">Mingguan (default)</option>
             <option value="bulanan">Bulanan</option>
           </select>
         </div>
-      </div>
-      <div class="row">
         <div><label>Cutoff</label><input name="cutoff" value="minggu" placeholder="minggu / akhir_bulan"></div>
         <div><label>Jatuh tempo</label><input name="jatuh_tempo" value="senin" placeholder="senin / 5"></div>
       </div>
-      <button type="submit">Simpan Kesepakatan</button>
+      <button type="submit" style="margin-top:8px">Simpan Periode</button>
     </form>
+    <div style="margin-top:12px">
+      <a class="button secondary" href="{{ url_for('kesepakatan_barang') }}">
+        Atur Kesepakatan per Barang
+      </a>
+      <div class="muted" style="margin-top:6px">
+        Model hutang & komisi kini diatur per barang, jadi bisa berbeda di dalam satu Tenan.
+      </div>
+    </div>
   </div>
 </div>
 
@@ -80,7 +66,7 @@
     <thead>
       <tr>
         <th>Kode</th><th>Nama</th><th>Kontak</th><th>Bank</th><th>No. Rekening</th>
-        <th>Model</th><th>Komisi</th><th>Periode</th><th>Tempo</th><th>Aksi</th>
+        <th>Periode</th><th>Cutoff</th><th>Tempo</th><th>Aksi</th>
       </tr>
     </thead>
     <tbody>
@@ -91,15 +77,8 @@
         <td>{{ r.kontak or '-' }}</td>
         <td>{{ r.nama_bank or '-' }}</td>
         <td>{{ r.rekening or '-' }}</td>
-        <td>{{ r.model or '-' }}</td>
-        <td>
-          {% if r.model == 'B' %}
-            {% if r.tipe_komisi == 'persen' %}{{ r.nilai_komisi }}%{% else %}Rp {{ r.nilai_komisi | rupiah }}{% endif %}
-          {% elif r.model == 'A' %}
-            Margin
-          {% else %}-{% endif %}
-        </td>
         <td>{{ r.periode_settlement or '-' }}</td>
+        <td>{{ r.cutoff or '-' }}</td>
         <td>{{ r.jatuh_tempo or '-' }}</td>
         <td>
           {% if can('tenan.edit') %}
@@ -110,10 +89,8 @@
             data-kontak="{{ r.kontak or '' }}"
             data-bank="{{ r.nama_bank or '' }}"
             data-rekening="{{ r.rekening or '' }}"
-            data-model="{{ r.model or 'B' }}"
-            data-tipe="{{ r.tipe_komisi or 'persen' }}"
-            data-nilai="{{ r.nilai_komisi if r.nilai_komisi is not none else 0 }}"
             data-periode="{{ r.periode_settlement or 'mingguan' }}"
+            data-cutoff="{{ r.cutoff or 'minggu' }}"
             data-tempo="{{ r.jatuh_tempo or 'senin' }}">Edit</button>
           {% else %}-{% endif %}
         </td>
@@ -143,31 +120,13 @@
       </div>
       <div class="row" style="margin-top:8px">
         <div>
-          <label>Model</label>
-          <select name="model" id="edit-model">
-            <option value="B">B — bayar harga jual, dapat komisi</option>
-            <option value="A">A — bayar harga acuan, margin toko</option>
-          </select>
-        </div>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <div>
-          <label>Komisi (bentuk)</label>
-          <select name="tipe_komisi" id="edit-tipe">
-            <option value="persen">Persen dari harga jual</option>
-            <option value="tetap">Nominal tetap per pcs</option>
-          </select>
-        </div>
-        <div><label>Komisi (nilai)</label><input name="nilai_komisi" id="edit-nilai" type="number" step="0.01" min="0"></div>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <div>
           <label>Periode</label>
           <select name="periode_settlement" id="edit-periode">
             <option value="mingguan">Mingguan</option>
             <option value="bulanan">Bulanan</option>
           </select>
         </div>
+        <div><label>Cutoff</label><input name="cutoff" id="edit-cutoff"></div>
         <div><label>Tempo</label><input name="jatuh_tempo" id="edit-tempo"></div>
       </div>
       <div class="muted" style="margin-top:8px">
@@ -191,10 +150,8 @@ function bukaEditTenan(button) {
   document.getElementById('edit-kontak').value = d.kontak;
   document.getElementById('edit-bank').value = d.bank;
   document.getElementById('edit-rekening').value = d.rekening;
-  document.getElementById('edit-model').value = d.model;
-  document.getElementById('edit-tipe').value = d.tipe;
-  document.getElementById('edit-nilai').value = d.nilai;
   document.getElementById('edit-periode').value = d.periode;
+  document.getElementById('edit-cutoff').value = d.cutoff;
   document.getElementById('edit-tempo').value = d.tempo;
   modal.style.display = 'flex';
 }

@@ -13,9 +13,10 @@ Aplikasi web Flask + SQLite sudah berjalan dan diuji. Fitur yang sudah ada:
 - Master Tenan, barang titipan, penerimaan, penjualan, retur, settlement
 - Kasir bergaya alur Youtap POS: Daftar Produk/Input Manual → Detail Pesanan (qty, harga, charge/discount, total) → tombol **BAYAR** → konfirmasi tunai/transfer/QRIS manual → struk
 - Tenan baru **Sukabakmi** (`SBK`) dengan 18 produk dari gambar yang diberikan
-- Edit barang: nama, kode, harga acuan, harga jual, expired, status aktif
+- Edit barang: nama, kode, harga acuan, harga jual, expired, status aktif, plus aturan model/komisi per barang
 - Tambah Tenan: kode prefix otomatis terisi dari huruf pertama setiap kata pada Nama Tenan (mis. `Mitra Niaga Utama` → `MNU`), masih bisa diubah manual; field bank terpisah menjadi **Nama Bank** dan **Nomor Rekening** (juga bisa diedit, tampil di daftar Tenan)
-- Edit Tenan lewat **popup** pada daftar Tenan: kode, nama, kontak, model, komisi, periode, tempo; perubahan kode otomatis menyesuaikan kode barang Tenan tersebut
+- Edit Tenan lewat **popup** pada daftar Tenan: kode, nama, kontak, bank, rekening, periode, cutoff, tempo; perubahan kode otomatis menyesuaikan kode barang Tenan tersebut
+- Model hutang & komisi sekarang diatur **per barang** (bisa berbeda dalam satu Tenan); menu **Kesepakatan Barang** dan form tambah/edit barang memakai aturan tersebut. Periode settlement & jatuh tempo tetap per Tenan
 - Dashboard tidak lagi menampilkan stok titipan; diganti grafik pendapatan 7 hari terakhir (komisi/margin vs penjualan) + stat pendapatan hari ini
 - Role `tenan` sebagai Pengisi Tenan: input titipan berstatus `PENDING`, terbatas pada Tenan sendiri; bisa mengusulkan barang baru yang aktif setelah disetujui admin
 - Kartu **Menunggu Validasi** di Dashboard admin untuk approve/reject; tidak ada halaman Waiting Room terpisah
@@ -71,9 +72,10 @@ python -c "import os,tempfile,runpy,app; app.DB_PATH=os.path.join(tempfile.gette
 ## 5. Keputusan yang sudah disepakati
 
 - Istilah **Tenan**, bukan supplier; kode unik per Tenan, tanpa barcode
-- Model B default: toko bayar harga jual, Tenan kasih komisi; Model A sebagai opsi
+- Model B default: toko bayar harga jual, Tenan kasih komisi; Model A sebagai opsi per barang
 - Rumus: `hutang per unit = harga jual − komisi per unit`
-- Sukabakmi: Model B, komisi 20%, settlement mingguan
+- Aturan lama per Tenan disalin ke tiap barang saat migrasi; transaksi lama tetap memakai snapshot aturan saat jual
+- Sukabakmi: Model B, komisi 20% per barang, settlement mingguan. Seed baru memberi `SBK-018` 15% sebagai contoh aturan beda dalam satu Tenan; database lama hasil migrasi tetap memakai 20%
 - Satu lokasi dulu, kolom `lokasi_id` sudah disiapkan
 - QRIS manual, tanpa payment gateway
 - Role `tenan` = Pengisi Tenan + Pemilik Tenan; input titipan dan laporan harian dibatasi pada Tenan sendiri

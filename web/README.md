@@ -63,14 +63,15 @@ New-NetFirewallRule -DisplayName "Konsinyasi Flask 5000" -Direction Inbound -Pro
 
 ## Yang bisa dicoba
 
-1. **Tenan & Kesepakatan** — tambah Tenan, atur model B/A, komisi persen/tetap, periode mingguan/bulanan; klik **Edit** pada baris Tenan untuk membuka popup berisi kode, nama, kontak, model, komisi, periode, dan tempo (kode barang ikut disesuaikan bila kode diubah)
-2. **Barang Titipan** — tambah barang dengan kode unik per Tenan; klik **Edit** pada baris barang untuk mengubah nama, kode, harga acuan, harga jual, expired, atau status aktif/nonaktif
-3. **Penerimaan** — role `tenan` mengajukan titipan masuk berstatus `PENDING`; stok baru bertambah setelah admin menyetujui di Dashboard (mutasi `TERIMA`)
-4. **Penjualan** — input hingga 3 barang; komisi/margin dan hutang dihitung otomatis
-5. **Retur** — retur konsumen (masuk stok atau retur Tenan) dan retur barang tak laku
-6. **Settlement** — rekap per periode, ringkasan + drill-down per barang, status `DRAFT → DISETUJUI → DIBAYAR`
-7. **Dashboard** — kartu **Menunggu Validasi** untuk admin (approve/reject pengajuan Tenan), grafik pendapatan 7 hari terakhir (pendapatan toko vs penjualan), hutang per Tenan, settlement jatuh tempo; stok titipan tidak ditampilkan di dashboard
-8. **Laporan Harian Tenan** — `/portal/laporan-harian`: daftar barang habis, reject/rusak/ditolak, dan expired menurut tanggal; hanya data Tenan yang sedang login
+1. **Tenan & Kesepakatan** — tambah Tenan dan atur **periode settlement** (mingguan/bulanan), cutoff, dan jatuh tempo; klik **Edit** pada baris Tenan untuk mengubah kode, nama, kontak, bank, rekening, dan periode (kode barang ikut disesuaikan bila kode diubah). Model/komisi tidak lagi diatur di sini.
+2. **Kesepakatan Barang** — atur model B/A dan komisi persen/tetap **per barang**. Satu Tenan boleh punya barang dengan aturan berbeda; aturan lama diarsipkan saat diubah.
+3. **Barang Titipan** — tambah barang dengan kode unik per Tenan; field model/komisi ikut diisi saat tambah, dan klik **Edit** untuk mengubah nama, kode, harga, expired, status aktif, maupun aturan barang
+4. **Penerimaan** — role `tenan` mengajukan titipan masuk berstatus `PENDING`; stok baru bertambah setelah admin menyetujui di Dashboard (mutasi `TERIMA`)
+5. **Penjualan** — input hingga 3 barang; komisi/margin dan hutang dihitung otomatis dari aturan barang
+6. **Retur** — retur konsumen (masuk stok atau retur Tenan) dan retur barang tak laku
+7. **Settlement** — rekap per periode, ringkasan + drill-down per barang, status `DRAFT → DISETUJUI → DIBAYAR`
+8. **Dashboard** — kartu **Menunggu Validasi** untuk admin (approve/reject pengajuan Tenan), grafik pendapatan 7 hari terakhir (pendapatan toko vs penjualan), hutang per Tenan, settlement jatuh tempo; stok titipan tidak ditampilkan di dashboard
+9. **Laporan Harian Tenan** — `/portal/laporan-harian`: daftar barang habis, reject/rusak/ditolak, dan expired menurut tanggal; hanya data Tenan yang sedang login
 
 ## Login & Kewenangan
 
@@ -139,7 +140,7 @@ Alur lengkap:
 - **Nama kasir diambil otomatis dari akun yang login** (tidak bisa diubah; input manual diabaikan server)
 - Kembalian dihitung otomatis untuk tunai; untuk transfer/QRIS uang diterima = total
 - Struk **tidak langsung dicetak** — ada tombol **Cetak Struk** (bisa disimpan sebagai PDF lewat browser)
-- Diskon/biaya tambahan tersimpan di `penjualan` (`diskon`, `charge`, `total_akhir`) dan tampil di struk. Komisi/settlement tetap dihitung dari harga barang sebelum diskon, sesuai kesepakatan Tenan.
+- Diskon/biaya tambahan tersimpan di `penjualan` (`diskon`, `charge`, `total_akhir`) dan tampil di struk. Komisi/settlement tetap dihitung dari harga barang sebelum diskon, sesuai aturan barang saat transaksi.
 
 > Catatan: ini meniru **alur** kasir Youtap POS (pilih produk → keranjang → charge/discount → bayar → struk), bukan tampilan persis aplikasi mobile-nya. QRIS tetap manual, tanpa payment gateway.
 
@@ -182,7 +183,7 @@ Endpoint `/kasir` menerima JSON, jadi nanti bisa dipakai ulang oleh aplikasi mob
 | SBK-017 | Ajk Minekar | 5.000 |
 | SBK-018 | Liang Tea | 10.000 |
 
-Harga acuan Tenan diisi otomatis ≈60% dari harga jual. Komisi Sukabakmi: **Model B, 20% dari harga jual**, settlement mingguan.
+Harga acuan Tenan diisi otomatis ≈60% dari harga jual. Komisi Sukabakmi: **Model B, 20% dari harga jual** per barang, settlement mingguan. Seed baru menyetel `SBK-018` = 15% sebagai contoh aturan yang berbeda dalam satu Tenan; database lama hasil migrasi tetap memakai 20%.
 
 ## Batasan versi uji coba
 
@@ -212,8 +213,9 @@ Query, formula komisi, dan hampir seluruh struktur tabel sudah identik.
 ## Catatan penting
 
 - `hutang per unit = harga_jual - komisi_per_unit`
-  - Model B → `komisi_per_unit` = komisi
+  - Model B → `komisi_per_unit` = komisi sesuai aturan barang
   - Model A → `komisi_per_unit` = margin (`harga_jual - harga_acuan`)
+- Periode settlement & jatuh tempo tetap per Tenan; model/komisi per barang
 - `stok_titipan` bukan sumber kebenaran; `mutasi_titipan` adalah ledger-nya
 - Retur setelah settlement tidak mengubah settlement lama
 

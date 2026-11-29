@@ -13,7 +13,7 @@ print("POST login admin ->", res.status_code)
 assert res.status_code == 302
 
 pages = [
-    "/", "/tenan", "/barang", "/penerimaan", "/penjualan",
+    "/", "/tenan", "/kesepakatan-barang", "/barang", "/penerimaan", "/penjualan",
     "/kasir", "/retur", "/settlement", "/users", "/hak-akses", "/profil",
 ]
 for page in pages:
@@ -33,6 +33,23 @@ with app.app_context():
     barang = {r["kode"]: r for r in db.execute("SELECT * FROM barang_titipan")}
     print("Tenan:", list(tenan))
     print("Barang:", list(barang))
+    aturan_sbk_001 = db.execute(
+        """SELECT * FROM kesepakatan_barang
+           WHERE barang_id = ? AND aktif = 1""",
+        (barang["SBK-001"]["id"],),
+    ).fetchone()
+    aturan_sbk_018 = db.execute(
+        """SELECT * FROM kesepakatan_barang
+           WHERE barang_id = ? AND aktif = 1""",
+        (barang["SBK-018"]["id"],),
+    ).fetchone()
+    print("Aturan SBK-001:", dict(aturan_sbk_001))
+    print("Aturan SBK-018:", dict(aturan_sbk_018))
+    assert aturan_sbk_001["model"] == "B"
+    assert aturan_sbk_001["tipe_komisi"] == "persen"
+    assert aturan_sbk_001["nilai_komisi"] == 20
+    # Dua barang dalam Tenan yang sama boleh punya komisi berbeda.
+    assert aturan_sbk_018["nilai_komisi"] == 15
 
 # --- Edit nama barang ---
 bid_edit = barang["SBK-001"]["id"]
@@ -89,10 +106,8 @@ with app.app_context():
         "kontak": tsd["kontak"] or "",
         "nama_bank": tsd["nama_bank"] or "",
         "rekening": tsd["rekening"] or "",
-        "model": ksd["model"] if ksd else "B",
-        "tipe_komisi": ksd["tipe_komisi"] if ksd else "persen",
-        "nilai_komisi": ksd["nilai_komisi"] if ksd else 0,
         "periode_settlement": ksd["periode_settlement"] if ksd else "mingguan",
+        "cutoff": ksd["cutoff"] if ksd else "minggu",
         "jatuh_tempo": ksd["jatuh_tempo"] if ksd else "senin",
     }
 edit_baru = {
@@ -101,10 +116,8 @@ edit_baru = {
     "kontak": "0812-0000-0000",
     "nama_bank": "Mandiri",
     "rekening": "777888",
-    "model": "A",
-    "tipe_komisi": "tetap",
-    "nilai_komisi": "2500",
     "periode_settlement": "bulanan",
+    "cutoff": "akhir_bulan",
     "jatuh_tempo": "tanggal 5",
 }
 res = client.post(
@@ -129,9 +142,8 @@ with app.app_context():
     assert diedit["nama_bank"] == "Mandiri"
     assert diedit["rekening"] == "777888"
     assert bg["kode"] == "SDX-001", bg["kode"]
-    assert kes["model"] == "A" and kes["tipe_komisi"] == "tetap"
-    assert kes["nilai_komisi"] == 2500
     assert kes["periode_settlement"] == "bulanan"
+    assert kes["cutoff"] == "akhir_bulan"
     assert kes["jatuh_tempo"] == "tanggal 5"
 # Kembalikan data semula
 client.post(f"/tenan/{tid_sd}/edit", data=edit_lama)
@@ -176,6 +188,71 @@ with app.app_context():
         "SELECT * FROM tenan WHERE nama = ?", ("CV Dolan Raya",)
     ).fetchone()
     assert manual["kode_prefix"] == "DOL"
+
+# --- Aturan model/komisi berbeda per barang ---
+res = client.get("/kesepakatan-barang")
+print("GET /kesepakatan-barang ->", res.status_code)
+assert res.status_code == 200
+assert b"Aturan Aktif per Barang" in res.data
+
+res = client.post(
+    "/kesepakatan-barang",
+    data={
+        "barang_id": barang["SBK-001"]["id"],
+        "model": "B",
+        "tipe_komisi": "tetap",
+        "nilai_komisi": "1000",
+    },
+    follow_redirects=True,
+)
+print("POST aturan barang SBK-001 ->", res.status_code)
+assert res.status_code == 200
+with app.app_context():
+    db = get_db()
+    aturan_aktif = db.execute(
+        """SELECT * FROM kesepakatan_barang
+           WHERE barang_id = ? AND aktif = 1""",
+        (barang["SBK-001"]["id"],),
+    ).fetchall()
+    print("Aturan SBK-001 setelah diubah:", [dict(a) for a in aturan_aktif])
+    assert len(aturan_aktif) == 1
+    assert aturan_aktif[0]["tipe_komisi"] == "tetap"
+    assert aturan_aktif[0]["nilai_komisi"] == 1000
+    versi_lama = db.execute(
+        "SELECT COUNT(*) FROM kesepakatan_barang WHERE barang_id = ?",
+        (barang["SBK-001"]["id"],),
+    ).fetchone()[0]
+    assert versi_lama >= 2, "Aturan lama harus diarsipkan, bukan ditimpa"
+
+# Tambah barang baru membawa aturan sendiri.
+res = client.post(
+    "/barang",
+    data={
+        "tenan_id": tenan["SBK"]["id"],
+        "kode": "SBK-RULE-001",
+        "nama": "Barang Uji Aturan",
+        "harga_acuan": "5000",
+        "harga_jual": "10000",
+        "expired": "",
+        "model": "A",
+        "tipe_komisi": "tetap",
+        "nilai_komisi": "0",
+    },
+    follow_redirects=True,
+)
+print("POST tambah barang dengan aturan A ->", res.status_code)
+assert res.status_code == 200
+with app.app_context():
+    db = get_db()
+    b_rule = db.execute(
+        "SELECT * FROM barang_titipan WHERE kode = ?", ("SBK-RULE-001",)
+    ).fetchone()
+    a_rule = db.execute(
+        """SELECT * FROM kesepakatan_barang
+           WHERE barang_id = ? AND aktif = 1""",
+        (b_rule["id"],),
+    ).fetchone()
+    assert a_rule and a_rule["model"] == "A"
 
 # --- Jual Model B, komisi tetap ---
 res = client.post(
@@ -327,6 +404,12 @@ with app.app_context():
     assert k["kembalian"] == 5000
     assert k["metode_bayar"] == "tunai"
     assert k["kasir"] == "Administrator", k["kasir"]
+    ki = db.execute(
+        "SELECT * FROM penjualan_item WHERE penjualan_id = ?", (kid,)
+    ).fetchone()
+    assert ki["model_saat_jual"] == "B"
+    assert ki["komisi_per_unit_saat_jual"] == 1000
+    assert ki["hutang_per_unit_saat_jual"] == 21000
 
 res = client.get("/kasir")
 print("GET /kasir alur baru ->", res.status_code)
@@ -351,7 +434,8 @@ kasir = app.test_client()
 res = kasir.post("/login", data={"username": "kasir", "password": "kasir123"})
 assert res.status_code == 302
 for page,expected in [("/kasir", 200), ("/penjualan", 200), ("/barang", 200),
-                      ("/tenan", 302), ("/settlement", 302), ("/users", 302)]:
+                      ("/kesepakatan-barang", 200), ("/tenan", 302),
+                      ("/settlement", 302), ("/users", 302)]:
     res = kasir.get(page)
     print(f"kasir GET {page:14} -> {res.status_code}")
     assert res.status_code == expected, page

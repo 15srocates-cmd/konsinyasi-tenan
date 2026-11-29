@@ -87,23 +87,18 @@ CREATE TABLE IF NOT EXISTS role_permissions (
   PRIMARY KEY (role, permission)
 );
 
+-- Aturan settlement (periode & jatuh tempo) berlaku per Tenan.
+-- Model/komisi sekarang diatur per barang lewat kesepakatan_barang.
 CREATE TABLE IF NOT EXISTS kesepakatan_tenan (
   id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tenan_id            UUID NOT NULL REFERENCES tenan(id),
-  model               model_hutang NOT NULL DEFAULT 'B',
-  tipe_komisi         tipe_komisi NOT NULL DEFAULT 'persen',
-  nilai_komisi        NUMERIC(12,2) NOT NULL DEFAULT 0
-                        CHECK (nilai_komisi >= 0),
   periode_settlement  periode_settlement NOT NULL DEFAULT 'mingguan',
   cutoff              VARCHAR(20) NOT NULL DEFAULT 'minggu',
   jatuh_tempo         VARCHAR(20) NOT NULL DEFAULT 'senin',
   berlaku_dari        DATE NOT NULL DEFAULT CURRENT_DATE,
   aktif               BOOLEAN NOT NULL DEFAULT TRUE,
   created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-
-  CONSTRAINT cek_nilai_komisi
-    CHECK (tipe_komisi = 'tetap' OR nilai_komisi <= 100)
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Hanya satu Kesepakatan aktif per Tenan
@@ -124,6 +119,26 @@ CREATE TABLE IF NOT EXISTS barang_titipan (
 
   CONSTRAINT uq_barang_per_tenan UNIQUE (tenan_id, kode)
 );
+
+-- Aturan hutang/komisi per barang: satu Tenan bisa punya komisi berbeda
+-- untuk tiap barang. Hanya satu aturan aktif per barang.
+CREATE TABLE IF NOT EXISTS kesepakatan_barang (
+  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  barang_id      UUID NOT NULL REFERENCES barang_titipan(id),
+  model          model_hutang NOT NULL DEFAULT 'B',
+  tipe_komisi    tipe_komisi NOT NULL DEFAULT 'persen',
+  nilai_komisi   NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (nilai_komisi >= 0),
+  berlaku_dari   DATE NOT NULL DEFAULT CURRENT_DATE,
+  aktif          BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  CONSTRAINT cek_nilai_komisi_barang
+    CHECK (tipe_komisi = 'tetap' OR nilai_komisi <= 100)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_kesepakatan_barang_aktif
+  ON kesepakatan_barang (barang_id) WHERE aktif;
 
 -- Stok turunan dari mutasi; dipakai untuk tampilan cepat
 CREATE TABLE IF NOT EXISTS stok_titipan (

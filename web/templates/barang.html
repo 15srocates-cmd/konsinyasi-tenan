@@ -18,10 +18,28 @@
       <div><label>Harga jual default</label><input name="harga_jual" type="number" min="0" value="0"></div>
       <div><label>Expired (opsional)</label><input name="expired" type="date"></div>
     </div>
-    <button type="submit">Simpan Barang</button>
+    <div class="row" style="margin-top:8px">
+      <div>
+        <label>Model hutang</label>
+        <select name="model">
+          <option value="B">B — bayar harga jual, dapat komisi</option>
+          <option value="A">A — bayar harga acuan, margin toko</option>
+        </select>
+      </div>
+      <div>
+        <label>Bentuk komisi (Model B)</label>
+        <select name="tipe_komisi">
+          <option value="persen">Persen dari harga jual</option>
+          <option value="tetap">Nominal tetap per pcs</option>
+        </select>
+      </div>
+      <div><label>Nilai komisi</label><input name="nilai_komisi" type="number" step="0.01" min="0" value="0"></div>
+    </div>
+    <button type="submit" style="margin-top:10px">Simpan Barang</button>
   </form>
   <div class="muted" style="margin-top:8px">
     Kode unik per Tenan. Tanpa barcode — cari barang lewat kode/nama di form penjualan.
+    Model & komisi berlaku per barang; bisa berbeda walau dalam satu Tenan.
   </div>
 </div>
 
@@ -30,7 +48,7 @@
   {% if rows %}
   <table>
     <thead>
-      <tr><th>Tenan</th><th>Kode</th><th>Nama</th><th class="num">Acuan</th><th class="num">Jual</th><th class="num">Stok</th><th>Expired</th><th></th></tr>
+      <tr><th>Tenan</th><th>Kode</th><th>Nama</th><th class="num">Acuan</th><th class="num">Jual</th><th class="num">Stok</th><th>Aturan</th><th>Expired</th><th></th></tr>
     </thead>
     <tbody>
       {% for r in rows %}
@@ -41,6 +59,11 @@
         <td class="num">{{ r.harga_acuan_tenan | rupiah }}</td>
         <td class="num">{{ r.harga_jual | rupiah }}</td>
         <td class="num"><strong>{{ r.stok }}</strong></td>
+        <td>
+          {% if r.aturan_model == 'B' %}
+            B · {% if r.aturan_tipe == 'persen' %}{{ r.aturan_nilai }}%{% else %}Rp {{ r.aturan_nilai | rupiah }}{% endif %}
+          {% elif r.aturan_model == 'A' %}A · Margin{% else %}-{% endif %}
+        </td>
         <td>{{ r.expired or '-' }}</td>
         <td><a class="button secondary" href="{{ url_for('barang_edit', bid=r.id) }}">Edit</a></td>
       </tr>
