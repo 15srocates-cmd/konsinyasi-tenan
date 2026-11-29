@@ -1498,10 +1498,11 @@ def tenan_edit(tid):
     return redirect(url_for("tenan"))
 
 
-@app.route("/kesepakatan", methods=["POST"])
+@app.route("/periode-tenan", methods=["POST"])
+@app.route("/kesepakatan", methods=["POST"])  # URL lama, tetap diterima
 @permission_required("tenan.edit")
-def kesepakatan():
-    """Perbarui periode settlement & jatuh tempo (berlaku per Tenan)."""
+def periode_tenan():
+    """Perbarui periode pembayaran & jatuh tempo (bukan aturan komisi)."""
     db = get_db()
     tenan_id = request.form["tenan_id"]
     periode = request.form.get("periode_settlement", "mingguan")

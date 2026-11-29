@@ -16,7 +16,7 @@ Aplikasi web Flask + SQLite sudah berjalan dan diuji. Fitur yang sudah ada:
 - Edit barang: nama, kode, harga acuan, harga jual, expired, status aktif, plus aturan model/komisi per barang
 - Tambah Tenan: kode prefix otomatis terisi dari huruf pertama setiap kata pada Nama Tenan (mis. `Mitra Niaga Utama` → `MNU`), masih bisa diubah manual; field bank terpisah menjadi **Nama Bank** dan **Nomor Rekening** (juga bisa diedit, tampil di daftar Tenan)
 - Edit Tenan lewat **popup** pada daftar Tenan: kode, nama, kontak, bank, rekening, periode, cutoff, tempo; perubahan kode otomatis menyesuaikan kode barang Tenan tersebut
-- Model hutang & komisi sekarang diatur **per barang** (bisa berbeda dalam satu Tenan); menu **Kesepakatan Barang** dan form tambah/edit barang memakai aturan tersebut. Periode settlement & jatuh tempo tetap per Tenan
+- Tenan hanya berisi master data + **periode pembayaran**; Tenan tidak punya kesepakatan model/komisi. Kesepakatan (model & komisi) berada pada **barang Tenan**, bisa berbeda dalam satu Tenan, dan diatur lewat menu **Kesepakatan Barang** atau form tambah/edit barang. Periode & jatuh tempo tetap per Tenan sesuai Pilihan B
 - Dashboard tidak lagi menampilkan stok titipan; diganti grafik pendapatan 7 hari terakhir (komisi/margin vs penjualan) + stat pendapatan hari ini
 - Role `tenan` sebagai Pengisi Tenan: input titipan berstatus `PENDING`, terbatas pada Tenan sendiri; bisa mengusulkan barang baru yang aktif setelah disetujui admin
 - Kartu **Menunggu Validasi** di Dashboard admin untuk approve/reject; tidak ada halaman Waiting Room terpisah

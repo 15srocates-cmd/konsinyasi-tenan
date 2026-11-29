@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Tenan & Kesepakatan{% endblock %}
+{% block title %}Tenan{% endblock %}
 {% block content %}
 
 <div class="grid grid-2">
@@ -24,9 +24,11 @@
   </div>
 
   <div class="card">
-    <h2>Atur Periode Settlement</h2>
-    <div class="muted">Berlaku untuk seluruh barang milik Tenan ini.</div>
-    <form method="post" action="{{ url_for('kesepakatan') }}" style="margin-top:10px">
+    <h2>Atur Periode Pembayaran</h2>
+    <div class="muted">
+      Hanya mengatur kapan Tenan dibayar. Model & komisi tidak diatur di sini, melainkan pada masing-masing barang.
+    </div>
+    <form method="post" action="{{ url_for('periode_tenan') }}" style="margin-top:10px">
       <div>
         <label>Tenan</label>
         <select name="tenan_id" required>
@@ -50,10 +52,10 @@
     </form>
     <div style="margin-top:12px">
       <a class="button secondary" href="{{ url_for('kesepakatan_barang') }}">
-        Atur Kesepakatan per Barang
+        Atur Kesepakatan Barang
       </a>
       <div class="muted" style="margin-top:6px">
-        Model hutang & komisi kini diatur per barang, jadi bisa berbeda di dalam satu Tenan.
+        Kesepakatan (model & komisi) berada pada barang Tenan, bukan pada Tenan.
       </div>
     </div>
   </div>

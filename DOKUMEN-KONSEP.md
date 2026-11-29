@@ -43,7 +43,7 @@ Konsekuensi:
 | Istilah | Arti |
 |---|---|
 | Tenan | Pemilik barang / principal |
-| Kesepakatan Tenan | Periode, cutoff, dan jatuh tempo pembayaran per Tenan |
+| Periode Pembayaran Tenan | Periode, cutoff, dan jatuh tempo pembayaran per Tenan (bukan aturan komisi) |
 | Kesepakatan Barang | Model hutang & komisi per barang (bisa beda dalam satu Tenan) |
 | Titipan | Barang yang dikirim Tenan ke toko |
 | Penerimaan | Nota saat barang titipan datang |
@@ -58,7 +58,7 @@ Konsekuensi:
 
 ### Termasuk
 
-- Kelola Tenan & Kesepakatan, termasuk edit Tenan lewat popup pada daftar Tenan: kode, nama, kontak, bank, rekening, periode, cutoff, tempo; kode barang ikut disesuaikan jika prefix diubah, riwayat tetap memakai `barang_id`
+- Kelola Tenan & Periode Pembayaran, termasuk edit Tenan lewat popup pada daftar Tenan: kode, nama, kontak, bank, rekening, periode, cutoff, tempo; kode barang ikut disesuaikan jika prefix diubah, riwayat tetap memakai `barang_id`. Tenan tidak punya model/komisi.
 - Atur model/komisi per barang lewat form tambah/edit barang atau menu **Kesepakatan Barang**; aturan lama diarsipkan, bukan ditimpa
 - Kelola Barang Titipan
 - Penerimaan titipan
@@ -142,7 +142,7 @@ Periode settlement = rentang transaksi yang direkap dan ditagihkan ke Tenan.
 
 - **Default: mingguan** (Senin–Minggu, dibayar Senin berikutnya)
 - **Opsi: bulanan** (1–akhir bulan, dibayar tanggal 5 berikutnya)
-- Diatur per Tenan lewat Kesepakatan Tenan
+- Diatur per Tenan lewat Periode Pembayaran Tenan
 
 Periode settlement **berbeda** dengan tanggal jatuh tempo:
 
@@ -199,7 +199,7 @@ Pilih Tenan + periode → rekap otomatis → DRAFT → DISETUJUI → DIBAYAR
 | Entitas | Field penting |
 |---|---|
 | **Tenan** | `kode_prefix` (unik, bisa diedit lewat popup), nama, kontak, rekening, aktif — perubahan prefix ikut memperbarui kode barang Tenan tersebut |
-| **KesepakatanTenan** | `tenan_id`, `periode_settlement (mingguan/bulanan)`, `cutoff`, `jatuh_tempo`, `berlaku_dari`, aktif |
+| **PeriodePembayaranTenan** | `tenan_id`, `periode_settlement (mingguan/bulanan)`, `cutoff`, `jatuh_tempo`, `berlaku_dari`, aktif — di tabel `kesepakatan_tenan`, kini hanya menyimpan periode pembayaran |
 | **KesepakatanBarang** | `barang_id`, `model (B/A)`, `tipe_komisi`, `nilai_komisi`, `berlaku_dari`, aktif — hanya satu aturan aktif per barang |
 | **BarangTitipan** | `tenan_id`, `kode`, nama, `harga_acuan_tenan`, expired, aktif — unik `(tenan_id, kode)` |
 | **Penerimaan** | `tenan_id`, tanggal, nomor |
@@ -218,9 +218,9 @@ Pilih Tenan + periode → rekap otomatis → DRAFT → DISETUJUI → DIBAYAR
 
 ### Web admin
 
-- Dashboard: stok titipan per Tenan, hutang belum dibayar, expired mendekat
-- Tenan & Kesepakatan
-- BarangTitipan
+- Dashboard: pendapatan 7 hari, kartu validasi, hutang per Tenan, settlement jatuh tempo
+- Tenan: master data & periode pembayaran
+- Kesepakatan Barang + BarangTitipan
 - Penerimaan
 - Settlement & Laporan
 

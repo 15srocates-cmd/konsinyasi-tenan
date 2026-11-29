@@ -91,6 +91,8 @@ print("GET /tenan memuat popup edit ->", res.status_code)
 assert res.status_code == 200
 assert b"modal-edit-tenan" in res.data and b"bukaEditTenan" in res.data
 assert b"Nama Bank" in res.data and b"edit-bank" in res.data
+assert b"Atur Periode Pembayaran" in res.data
+assert b'name="model"' not in res.data, "Tenan tidak boleh mengatur model/komisi"
 
 with app.app_context():
     db = get_db()
