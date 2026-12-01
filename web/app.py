@@ -768,8 +768,9 @@ def catat_penerimaan(db, tenan_id, nomor, tanggal, items, catatan="",
             if kode_usulan:
                 raise ValueError("Pilih barang lama atau isi usulan barang baru, bukan keduanya")
         else:
-            if not kode_usulan or not nama_usulan:
+            if not nama_usulan:
                 raise ValueError("Pilih barang yang sudah ada atau ajukan barang baru")
+            kode_usulan = kode_usulan or kode_barang_berikutnya(db, tenan_id)
             if db.execute(
                 "SELECT 1 FROM barang_titipan WHERE tenan_id = ? AND kode = ?",
                 (tenan_id, kode_usulan),
@@ -1360,6 +1361,29 @@ def prefix_dari_nama(nama: str) -> str:
     ).upper()[:10]
 
 
+def kode_barang_berikutnya(db, tenan_id: str) -> str:
+    """Nomor kode barang otomatis: PREFIX-001, PREFIX-002, ... per Tenan."""
+    tenan = db.execute(
+        "SELECT kode_prefix FROM tenan WHERE id = ?", (tenan_id,)
+    ).fetchone()
+    if not tenan:
+        raise ValueError("Tenan tidak ditemukan")
+    prefix = tenan["kode_prefix"].upper()
+    baris = db.execute(
+        "SELECT kode FROM barang_titipan WHERE kode LIKE ?", (prefix + "-%",)
+    ).fetchall()
+    terbesar = 0
+    lebar = 3
+    for r in baris:
+        ekor = r["kode"].rsplit("-", 1)[-1]
+        if not ekor.isdigit():
+            continue
+        angka = int(ekor)
+        terbesar = max(terbesar, angka)
+        lebar = max(lebar, len(ekor))
+    return f"{prefix}-{terbesar + 1:0{lebar}d}"
+
+
 @app.route("/tenan", methods=["GET", "POST"])
 @permission_required("tenan.view")
 def tenan():
@@ -1391,13 +1415,18 @@ def tenan():
             flash(f"Gagal menambah Tenan: {exc}", "err")
         return redirect(url_for("tenan"))
 
-    rows = db.execute(
+    rows_mentah = db.execute(
         """SELECT t.*, k.periode_settlement, k.cutoff, k.jatuh_tempo
            FROM tenan t
            LEFT JOIN kesepakatan_tenan k
              ON k.tenan_id = t.id AND k.aktif = 1
            ORDER BY t.nama"""
     ).fetchall()
+    rows = []
+    for r in rows_mentah:
+        data = dict(r)
+        data["kode_barang_berikutnya"] = kode_barang_berikutnya(db, data["id"])
+        rows.append(data)
     barang = db.execute(
         """SELECT b.*, t.nama AS tenan, COALESCE(s.qty, 0) AS stok,
                   kb.model AS aturan_model, kb.tipe_komisi AS aturan_tipe,
@@ -1600,14 +1629,15 @@ def barang():
         if not can("barang.edit"):
             flash("Anda tidak memiliki kewenangan untuk menambah barang.", "err")
             return redirect(url_for("barang"))
+        bid = uid()
         try:
-            bid = uid()
             tenan_id = request.form["tenan_id"]
+            kode = kode_barang_berikutnya(db, tenan_id)
             db.execute(
                 """INSERT INTO barang_titipan
                    (id, tenan_id, kode, nama, harga_acuan_tenan, harga_jual, expired)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (bid, tenan_id, request.form["kode"].strip().upper(),
+                (bid, tenan_id, kode,
                  request.form["nama"].strip(), int(request.form.get("harga_acuan") or 0),
                  int(request.form.get("harga_jual") or 0),
                  request.form.get("expired") or None),
@@ -1619,8 +1649,8 @@ def barang():
                 request.form.get("nilai_komisi", 0),
             )
             db.commit()
-            flash("Barang ditambahkan", "ok")
-        except (sqlite3.IntegrityError, ValueError) as exc:
+            flash(f"Barang {kode} ditambahkan beserta kesepakatannya", "ok")
+        except (sqlite3.IntegrityError, ValueError, KeyError) as exc:
             db.rollback()
             flash(f"Gagal menambah barang: {exc}", "err")
         if request.form.get("dari") == "tenan":

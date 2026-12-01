@@ -63,10 +63,10 @@ New-NetFirewallRule -DisplayName "Konsinyasi Flask 5000" -Direction Inbound -Pro
 
 ## Yang bisa dicoba
 
-1. **Tenan** — alur lengkap: **Tambah Tenan** → tab **Input Barang** → tab **Kesepakatan Barang**. Setelah barang disimpan, halaman otomatis membuka tab Kesepakatan dengan barang baru terpilih. Juga tersedia **Atur Periode Pembayaran** dan popup **Edit** Tenan. Tenan tidak memiliki kesepakatan model/komisi.
-2. **Kesepakatan Barang** — menjadi tab di dalam menu Tenan. Atur model B/A dan komisi persen/tetap **per barang**; satu Tenan boleh punya aturan berbeda. Aturan lama diarsipkan saat diubah.
+1. **Tenan** — alur lengkap: **Tambah Tenan** → tab **Input Barang** → tab **Kesepakatan Barang**. Kode barang otomatis `PREFIX-001`, `PREFIX-002`, … per Tenan; model B/A dan komisi persen/tetap diisi langsung saat input barang. Setelah disimpan, tab Kesepakatan menampilkan barang baru dengan aturannya. Juga tersedia **Atur Periode Pembayaran** dan popup **Edit** Tenan. Tenan tidak memiliki kesepakatan model/komisi.
+2. **Kesepakatan Barang** — menjadi tab di dalam menu Tenan untuk melihat/mengubah aturan barang yang sudah ada. Aturan lama diarsipkan saat diubah.
 3. **Barang Titipan** — hanya menampilkan daftar barang yang sudah ada. Untuk menambah atau mengedit barang, gunakan menu **Tenan**.
-4. **Penerimaan** — role `tenan` mengajukan titipan masuk berstatus `PENDING`; stok baru bertambah setelah admin menyetujui di Dashboard (mutasi `TERIMA`)
+4. **Penerimaan** — role `tenan` mengajukan titipan masuk berstatus `PENDING`; kode barang baru otomatis jika dikosongkan; stok baru bertambah setelah admin menyetujui di Dashboard (mutasi `TERIMA`)
 5. **Penjualan** — input hingga 3 barang; komisi/margin dan hutang dihitung otomatis dari aturan barang
 6. **Retur** — retur konsumen (masuk stok atau retur Tenan) dan retur barang tak laku
 7. **Settlement** — rekap per periode, ringkasan + drill-down per barang, status `DRAFT → DISETUJUI → DIBAYAR`

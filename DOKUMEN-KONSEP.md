@@ -59,7 +59,7 @@ Konsekuensi:
 ### Termasuk
 
 - Kelola Tenan & Periode Pembayaran, termasuk edit Tenan lewat popup pada daftar Tenan: kode, nama, kontak, bank, rekening, periode, cutoff, tempo; kode barang ikut disesuaikan jika prefix diubah, riwayat tetap memakai `barang_id`. Tenan tidak punya model/komisi.
-- Atur model/komisi per barang lewat tab **Kesepakatan Barang** di dalam menu **Tenan**; form tambah/edit barang ada di tab **Input Barang** pada menu yang sama. Setelah input barang, tab Kesepakatan otomatis aktif dengan barang baru terpilih. Aturan lama diarsipkan, bukan ditimpa
+- Form **Input Barang** pada menu **Tenan** mengisi kode otomatis (`PREFIX-001`, dst.) sekaligus model B/A dan komisi persen/tetap. Tab **Kesepakatan Barang** pada menu yang sama menampilkan/mengubah aturan barang yang sudah ada. Setelah input barang, tab Kesepakatan otomatis aktif dengan barang baru terpilih. Aturan lama diarsipkan, bukan ditimpa
 - Kelola Barang Titipan
 - Penerimaan titipan
 - Penjualan

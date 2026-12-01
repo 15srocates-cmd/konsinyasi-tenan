@@ -97,6 +97,11 @@ assert b"Barang Milik Tenan" in res.data
 assert b"Kesepakatan Barang" in res.data
 assert b'name="barang_id"' in res.data
 assert b'name="dari"' in res.data
+assert b'id="input-kode"' in res.data and b"readonly" in res.data
+assert b'id="input-model"' in res.data
+assert b'id="input-tipe"' in res.data
+assert b'id="input-nilai"' in res.data
+assert b"data-kode-berikutnya" in res.data
 
 form_tambah = res.data.split(b"<h2>Tambah Tenan</h2>", 1)[1].split(b"</form>", 1)[0]
 form_edit = res.data.split(b'id="modal-edit-tenan"', 1)[1].split(b"<script>", 1)[0]
@@ -110,27 +115,42 @@ assert b"Daftar Barang Titipan" in res.data
 assert b"Tambah Barang Titipan" not in res.data
 assert b'name="tenan_id"' not in res.data
 
-# Input barang dari tab Tenan kembali ke tab Tenan.
+# Input barang dari tab Tenan: kode otomatis & kesepakatan ikut tersimpan.
 res = client.post(
     "/barang",
     data={
         "dari": "tenan",
         "tenan_id": tenan["SBK"]["id"],
-        "kode": "SBK-ALUR-001",
         "nama": "Barang Uji Alur Tenan",
         "harga_acuan": "3000",
         "harga_jual": "5000",
+        "model": "B",
+        "tipe_komisi": "tetap",
+        "nilai_komisi": "1500",
     },
 )
 print("POST input barang dari Tenan ->", res.status_code, res.headers.get("Location"))
 assert res.status_code == 302
 assert "/tenan?tab=kesepakatan&barang_id=" in res.headers["Location"]
 
-# Simpan kesepakatan dari tab Tenan juga kembali ke tab tersebut.
 with app.app_context():
-    bid_atur = get_db().execute(
-        "SELECT id FROM barang_titipan WHERE kode = ?", ("SBK-ALUR-001",)
-    ).fetchone()["id"]
+    db = get_db()
+    otomatis = db.execute(
+        "SELECT * FROM barang_titipan WHERE nama = ?", ("Barang Uji Alur Tenan",)
+    ).fetchone()
+    print("Kode barang otomatis:", otomatis["kode"])
+    assert otomatis["kode"] == "SBK-019", otomatis["kode"]
+    aturan_awal = db.execute(
+        """SELECT * FROM kesepakatan_barang
+           WHERE barang_id = ? AND aktif = 1""",
+        (otomatis["id"],),
+    ).fetchone()
+    assert aturan_awal["model"] == "B"
+    assert aturan_awal["tipe_komisi"] == "tetap"
+    assert aturan_awal["nilai_komisi"] == 1500
+bid_atur = otomatis["id"]
+
+# Simpan kesepakatan dari tab Tenan juga kembali ke tab tersebut.
 res = client.post(
     "/kesepakatan-barang",
     data={
@@ -277,12 +297,11 @@ with app.app_context():
     ).fetchone()[0]
     assert versi_lama >= 2, "Aturan lama harus diarsipkan, bukan ditimpa"
 
-# Tambah barang baru membawa aturan sendiri.
+# Tambah barang baru membawa aturan sendiri, kode tetap otomatis.
 res = client.post(
     "/barang",
     data={
         "tenan_id": tenan["SBK"]["id"],
-        "kode": "SBK-RULE-001",
         "nama": "Barang Uji Aturan",
         "harga_acuan": "5000",
         "harga_jual": "10000",
@@ -298,8 +317,10 @@ assert res.status_code == 200
 with app.app_context():
     db = get_db()
     b_rule = db.execute(
-        "SELECT * FROM barang_titipan WHERE kode = ?", ("SBK-RULE-001",)
+        "SELECT * FROM barang_titipan WHERE nama = ?", ("Barang Uji Aturan",)
     ).fetchone()
+    print("Kode barang aturan A:", b_rule["kode"])
+    assert b_rule["kode"] == "SBK-020", b_rule["kode"]
     a_rule = db.execute(
         """SELECT * FROM kesepakatan_barang
            WHERE barang_id = ? AND aktif = 1""",
@@ -657,7 +678,7 @@ res = tenan.post(
         "nomor": "TER-SMOKE-BARU-001",
         "tanggal": today(),
         "barang_id": "",
-        "kode_barang_baru": "SBK-019",
+        "kode_barang_baru": "",
         "nama_barang_baru": "Uji Minuman Baru",
         "harga_acuan_baru": "6000",
         "harga_jual_baru": "10000",
@@ -677,9 +698,12 @@ with app.app_context():
     ).fetchone()
     assert usulan["status"] == "PENDING"
     barang_baru = db.execute(
-        "SELECT * FROM barang_titipan WHERE kode = ?", ("SBK-019",)
+        "SELECT * FROM barang_titipan WHERE nama = ?", ("Uji Minuman Baru",)
     ).fetchone()
-    assert barang_baru and barang_baru["aktif"] == 0
+    kode_usulan_baru = barang_baru["kode"]
+    print("Kode usulan barang otomatis:", kode_usulan_baru)
+    assert kode_usulan_baru == "SBK-021", kode_usulan_baru
+    assert barang_baru["aktif"] == 0
     print("Barang usulan sebelum approve:", dict(barang_baru))
     stok_usulan_awal = db.execute(
         ambil_stok, (tid_sbk, barang_baru["id"])
@@ -687,7 +711,7 @@ with app.app_context():
     assert stok_usulan_awal == 0
 
 res = client.get("/")
-assert b"SBK-019" in res.data, "Dashboard admin tidak menampilkan usulan barang"
+assert kode_usulan_baru.encode() in res.data, "Dashboard admin tidak menampilkan usulan barang"
 res = client.post(
     "/",
     data={"aksi": "approve", "penerimaan_id": usulan["id"]},
@@ -699,7 +723,7 @@ assert res.status_code == 200
 with app.app_context():
     db = get_db()
     barang_baru = db.execute(
-        "SELECT * FROM barang_titipan WHERE kode = ?", ("SBK-019",)
+        "SELECT * FROM barang_titipan WHERE kode = ?", (kode_usulan_baru,)
     ).fetchone()
     assert barang_baru["aktif"] == 1
     stok_usulan_akhir = db.execute(

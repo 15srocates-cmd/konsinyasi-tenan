@@ -73,25 +73,52 @@
 
   <div class="tab-panel aktif" id="tab-input">
     <h2>Input Barang Titipan</h2>
-    <div class="muted">Setelah barang disimpan, halaman otomatis berpindah ke tab <strong>Kesepakatan Barang</strong> dengan barang tersebut terpilih.</div>
+    <div class="muted">
+      Kode barang terisi otomatis dari prefix Tenan. Jenis kesepakatan (model & komisi) diisi di sini.
+      Setelah disimpan, tab <strong>Kesepakatan Barang</strong> menampilkan barang tersebut.
+    </div>
     {% if can('barang.edit') %}
     <form method="post" action="{{ url_for('barang') }}" style="margin-top:10px">
       <input type="hidden" name="dari" value="tenan">
       <div class="row">
         <div>
           <label>Tenan</label>
-          <select name="tenan_id" required>
+          <select name="tenan_id" id="input-tenan" required>
             <option value="">-- pilih Tenan --</option>
-            {% for r in rows %}<option value="{{ r.id }}">{{ r.nama }} ({{ r.kode_prefix }})</option>{% endfor %}
+            {% for r in rows %}<option value="{{ r.id }}" data-prefix="{{ r.kode_prefix }}" data-kode-berikutnya="{{ r.kode_barang_berikutnya }}">{{ r.nama }} ({{ r.kode_prefix }})</option>{% endfor %}
           </select>
         </div>
-        <div><label>Kode barang</label><input name="kode" required placeholder="SBK-019"></div>
+        <div>
+          <label>Kode barang (otomatis)</label>
+          <input id="input-kode" value="" readonly placeholder="pilih Tenan dulu">
+        </div>
         <div><label>Nama barang</label><input name="nama" required></div>
         <div><label>Harga acuan Tenan</label><input name="harga_acuan" type="number" min="0" value="0"></div>
         <div><label>Harga jual default</label><input name="harga_jual" type="number" min="0" value="0"></div>
         <div><label>Expired (opsional)</label><input name="expired" type="date"></div>
       </div>
-      <button type="submit" style="margin-top:10px">Simpan & Atur Kesepakatan</button>
+      <div class="row" style="margin-top:8px">
+        <div>
+          <label>Model hutang</label>
+          <select name="model" id="input-model">
+            <option value="B">B — bayar harga jual, dapat komisi</option>
+            <option value="A">A — bayar harga acuan, margin toko</option>
+          </select>
+        </div>
+        <div>
+          <label>Bentuk komisi (Model B)</label>
+          <select name="tipe_komisi" id="input-tipe">
+            <option value="persen">Persen dari harga jual</option>
+            <option value="tetap">Nominal tetap per pcs</option>
+          </select>
+        </div>
+        <div>
+          <label>Nilai komisi</label>
+          <input name="nilai_komisi" id="input-nilai" type="number" step="0.01" min="0" value="0" required>
+          <div class="muted">Persen: 20 → 20%. Tetap: 2000 → Rp 2.000/pcs</div>
+        </div>
+      </div>
+      <button type="submit" style="margin-top:10px">Simpan Barang & Kesepakatan</button>
     </form>
     {% else %}
     <div class="muted" style="margin-top:10px">Anda hanya memiliki akses melihat data Tenan.</div>
@@ -120,7 +147,7 @@
           <select name="barang_id" id="atur-barang" required disabled>
             <option value="">-- pilih Tenan dulu --</option>
             {% for b in barang %}
-            <option value="{{ b.id }}" data-tenan="{{ b.tenan }}">{{ b.kode }} — {{ b.nama }}</option>
+            <option value="{{ b.id }}" data-tenan="{{ b.tenan }}" data-kode="{{ b.kode }}">{{ b.kode }} — {{ b.nama }}</option>
             {% endfor %}
           </select>
         </div>
@@ -414,6 +441,32 @@ function bukaTabTenan(nama) {
     }
   }
   isiBarang();
+})();
+
+(function () {
+  var tenan = document.getElementById('input-tenan');
+  var kode = document.getElementById('input-kode');
+  var model = document.getElementById('input-model');
+  var tipe = document.getElementById('input-tipe');
+  var nilai = document.getElementById('input-nilai');
+  if (!tenan || !kode) return;
+
+  function isiKodeOtomatis() {
+    var opt = tenan.options[tenan.selectedIndex];
+    kode.value = opt && opt.dataset.kodeBerikutnya ? opt.dataset.kodeBerikutnya : '';
+  }
+
+  function aturKomisi() {
+    if (!model || !tipe || !nilai) return;
+    var pakaiKomisi = model.value === 'B';
+    tipe.disabled = !pakaiKomisi;
+    nilai.disabled = !pakaiKomisi;
+  }
+
+  tenan.addEventListener('change', isiKodeOtomatis);
+  if (model) model.addEventListener('change', aturKomisi);
+  isiKodeOtomatis();
+  aturKomisi();
 })();
 </script>
 
