@@ -165,8 +165,8 @@ Dibayar   : 8 Desember 2026 (Senin)
 ### Penerimaan
 
 ```
-Pilih Tenan → input kode/nama barang → qty → (opsional expired) → Simpan
-→ Mutasi TERIMA (+qty)
+Pilih Tenan → pilih barang yang sudah ada → qty → (opsional expired) → Simpan
+→ PENDING → admin approve → Mutasi TERIMA (+qty)
 ```
 
 ### Penjualan

@@ -731,14 +731,11 @@ def tambah_mutasi(db, barang, jenis: str, qty: int, ref_type: str, ref_id: str, 
 
 def catat_penerimaan(db, tenan_id, nomor, tanggal, items, catatan="",
                      created_by=None, status="PENDING"):
-    """Catat pengajuan penerimaan.
+    """Catat pengajuan penerimaan untuk barang yang sudah ada.
 
     Status PENDING tidak langsung mengubah stok. Stok hanya bertambah saat
-    admin menyetujui lewat validasi_penerimaan().
-
-    Item boleh berupa usulan barang baru (tanpa ``barang_id``). Barang
-    tersebut dibuat dengan status ``aktif = 0`` supaya tidak langsung
-    muncul di master/kasir; admin mengaktifkannya saat menyetujui.
+    admin menyetujui lewat validasi_penerimaan(). Barang baru dibuat lewat
+    menu Tenan → Input Barang, bukan lewat Penerimaan.
     """
     if status not in ("PENDING", "DISETUJUI", "DITOLAK"):
         raise ValueError("Status penerimaan tidak dikenal")
@@ -755,46 +752,15 @@ def catat_penerimaan(db, tenan_id, nomor, tanggal, items, catatan="",
         ),
     )
     for item in items:
-        kode_usulan = (item.get("kode_usulan") or "").strip().upper() or None
-        nama_usulan = (item.get("nama_usulan") or "").strip() or None
+        barang_id = item.get("barang_id")
+        if not barang_id:
+            raise ValueError("Barang harus dipilih")
+        barang = db.execute(
+            "SELECT * FROM barang_titipan WHERE id = ?", (barang_id,)
+        ).fetchone()
+        if not barang or barang["tenan_id"] != tenan_id:
+            raise ValueError("Barang tidak cocok dengan Tenan yang dipilih")
         expired = item.get("expired") or None
-
-        if item.get("barang_id"):
-            barang = db.execute(
-                "SELECT * FROM barang_titipan WHERE id = ?", (item["barang_id"],)
-            ).fetchone()
-            if not barang or barang["tenan_id"] != tenan_id:
-                raise ValueError("Barang tidak cocok dengan Tenan yang dipilih")
-            if kode_usulan:
-                raise ValueError("Pilih barang lama atau isi usulan barang baru, bukan keduanya")
-        else:
-            if not nama_usulan:
-                raise ValueError("Pilih barang yang sudah ada atau ajukan barang baru")
-            kode_usulan = kode_usulan or kode_barang_berikutnya(db, tenan_id)
-            if db.execute(
-                "SELECT 1 FROM barang_titipan WHERE tenan_id = ? AND kode = ?",
-                (tenan_id, kode_usulan),
-            ).fetchone():
-                raise ValueError(f"Kode barang {kode_usulan} sudah dipakai Tenan ini")
-            bid = uid()
-            db.execute(
-                """INSERT INTO barang_titipan
-                   (id, tenan_id, kode, nama, harga_acuan_tenan, harga_jual, expired, aktif)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, 0)""",
-                (
-                    bid, tenan_id, kode_usulan, nama_usulan,
-                    int(item.get("harga_acuan") or 0),
-                    int(item.get("harga_jual") or 0), expired,
-                ),
-            )
-            barang = db.execute(
-                "SELECT * FROM barang_titipan WHERE id = ?", (bid,)
-            ).fetchone()
-            pastikan_kesepakatan_barang(db, bid, tenan_id)
-            if status == "DISETUJUI":
-                db.execute(
-                    "UPDATE barang_titipan SET aktif = 1 WHERE id = ?", (bid,)
-                )
 
         qty = int(item["qty"])
         if qty <= 0:
@@ -803,10 +769,10 @@ def catat_penerimaan(db, tenan_id, nomor, tanggal, items, catatan="",
             """INSERT INTO penerimaan_item
                (id, penerimaan_id, barang_id, qty, expired,
                 harga_acuan_saat_terima, kode_usulan, nama_usulan)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?, ?, ?, NULL, NULL)""",
             (
                 uid(), pid, barang["id"], qty, expired,
-                barang["harga_acuan_tenan"], kode_usulan, nama_usulan,
+                barang["harga_acuan_tenan"],
             ),
         )
         if status == "DISETUJUI":
@@ -1748,10 +1714,6 @@ def penerimaan():
                     "barang_id": request.form.get("barang_id") or None,
                     "qty": request.form["qty"],
                     "expired": request.form.get("expired"),
-                    "kode_usulan": request.form.get("kode_barang_baru", ""),
-                    "nama_usulan": request.form.get("nama_barang_baru", ""),
-                    "harga_acuan": request.form.get("harga_acuan_baru", 0),
-                    "harga_jual": request.form.get("harga_jual_baru", 0),
                 }],
                 request.form.get("catatan", ""),
                 created_by=user["id"],
@@ -1759,7 +1721,7 @@ def penerimaan():
             )
             db.commit()
             flash("Pengajuan dikirim. Stok menunggu validasi admin.", "ok")
-        except (ValueError, sqlite3.IntegrityError) as exc:
+        except (ValueError, KeyError, sqlite3.IntegrityError) as exc:
             db.rollback()
             flash(f"Gagal: {exc}", "err")
         return redirect(url_for("penerimaan"))

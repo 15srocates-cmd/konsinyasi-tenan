@@ -66,7 +66,7 @@ New-NetFirewallRule -DisplayName "Konsinyasi Flask 5000" -Direction Inbound -Pro
 1. **Tenan** — alur lengkap: **Tambah Tenan** → **Input Barang** → daftar **Barang Milik Tenan**. Kode barang otomatis `PREFIX-001`, `PREFIX-002`, … per Tenan; model B/A dan komisi persen/tetap diisi langsung saat input barang. Untuk mengubah aturan, klik **Edit / Aturan** pada barang yang bersangkutan. Juga tersedia **Atur Periode Pembayaran** dan popup **Edit** Tenan. Tenan tidak memiliki kesepakatan model/komisi.
 2. **Kesepakatan Barang** — bukan lagi sub-tab; aturan berada langsung pada barang dan diubah lewat tombol **Edit / Aturan** di menu Tenan. URL lama `/kesepakatan-barang` masih diterima. Aturan lama diarsipkan saat diubah.
 3. **Barang Titipan** — hanya menampilkan daftar barang yang sudah ada. Untuk menambah atau mengedit barang, gunakan menu **Tenan**.
-4. **Penerimaan** — role `tenan` mengajukan titipan masuk berstatus `PENDING`; kode barang baru otomatis jika dikosongkan; stok baru bertambah setelah admin menyetujui di Dashboard (mutasi `TERIMA`)
+4. **Penerimaan** — role `tenan` mengajukan titipan masuk berstatus `PENDING`; wajib memilih barang yang sudah ada (tidak ada input barang baru); stok bertambah setelah admin menyetujui di Dashboard (mutasi `TERIMA`)
 5. **Penjualan** — input hingga 3 barang; komisi/margin dan hutang dihitung otomatis dari aturan barang
 6. **Retur** — retur konsumen (masuk stok atau retur Tenan) dan retur barang tak laku
 7. **Settlement** — rekap per periode, ringkasan + drill-down per barang, status `DRAFT → DISETUJUI → DIBAYAR`
@@ -102,7 +102,7 @@ Menu **Hak Akses** (khusus admin) berisi matriks fitur × role. Admin bisa mence
 ## Alur Pengisi Tenan & Validasi Admin
 
 1. Login sebagai `tenan1`, buka **Input Titipan**.
-2. Tenan tidak bisa memilih Tenan lain; form hanya menampilkan barang milik Tenan yang bersangkutan. Isi nomor nota, barang, qty, expired (opsional), dan catatan. Untuk produk yang belum ada, kosongkan pilihan barang lalu isi kode, nama, harga acuan, dan harga jual pada kolom **usulan barang baru**.
+2. Tenan tidak bisa memilih Tenan lain; form hanya menampilkan barang milik Tenan yang bersangkutan. Isi nomor nota, barang, qty, expired (opsional), dan catatan. Barang baru dibuat terlebih dahulu lewat menu **Tenan → Input Barang**, bukan lewat Penerimaan.
 3. Pengajuan tersimpan berstatus `PENDING`. **Stok belum berubah.**
 4. Login sebagai `admin`, buka **Dashboard**. Kartu **Menunggu Validasi** berisi semua pengajuan.
 5. Klik **Setujui** → status `DISETUJUI`, stok bertambah lewat mutasi `TERIMA`; barang yang diusulkan ikut aktif. Atau isi alasan lalu **Tolak** → status `DITOLAK`, stok tidak berubah dan barang usulan tetap nonaktif (bisa diajukan ulang).

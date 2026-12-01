@@ -672,65 +672,40 @@ assert b"Rusak saat pengiriman" in res.data
 assert b"Daftar Barang Expired" in res.data
 assert tanggal_kedaluwarsa.encode() in res.data
 
-# --- Usulan barang baru: nonaktif saat pending, aktif setelah approve ---
+# --- Penerimaan tidak boleh membuat barang baru ---
 res = tenan.post(
     "/penerimaan",
     data={
-        "nomor": "TER-SMOKE-BARU-001",
+        "nomor": "TER-SMOKE-TANPA-BARANG-001",
         "tanggal": today(),
         "barang_id": "",
-        "kode_barang_baru": "",
         "nama_barang_baru": "Uji Minuman Baru",
         "harga_acuan_baru": "6000",
         "harga_jual_baru": "10000",
         "qty": "2",
         "expired": "",
-        "catatan": "Usulan barang baru",
+        "catatan": "Harus ditolak",
     },
     follow_redirects=True,
 )
-print("tenan POST usulan barang baru ->", res.status_code)
+print("tenan POST penerimaan tanpa barang ->", res.status_code)
 assert res.status_code == 200
+assert b"Barang harus dipilih" in res.data
 
 with app.app_context():
     db = get_db()
-    usulan = db.execute(
-        "SELECT * FROM penerimaan WHERE nomor = ?", ("TER-SMOKE-BARU-001",)
-    ).fetchone()
-    assert usulan["status"] == "PENDING"
-    barang_baru = db.execute(
-        "SELECT * FROM barang_titipan WHERE nama = ?", ("Uji Minuman Baru",)
-    ).fetchone()
-    kode_usulan_baru = barang_baru["kode"]
-    print("Kode usulan barang otomatis:", kode_usulan_baru)
-    assert kode_usulan_baru == "SBK-021", kode_usulan_baru
-    assert barang_baru["aktif"] == 0
-    print("Barang usulan sebelum approve:", dict(barang_baru))
-    stok_usulan_awal = db.execute(
-        ambil_stok, (tid_sbk, barang_baru["id"])
-    ).fetchone()[0]
-    assert stok_usulan_awal == 0
+    assert db.execute(
+        "SELECT 1 FROM penerimaan WHERE nomor = ?", ("TER-SMOKE-TANPA-BARANG-001",)
+    ).fetchone() is None
+    assert db.execute(
+        "SELECT 1 FROM barang_titipan WHERE nama = ?", ("Uji Minuman Baru",)
+    ).fetchone() is None
 
-res = client.get("/")
-assert kode_usulan_baru.encode() in res.data, "Dashboard admin tidak menampilkan usulan barang"
-res = client.post(
-    "/",
-    data={"aksi": "approve", "penerimaan_id": usulan["id"]},
-    follow_redirects=True,
-)
-print("admin approve usulan barang ->", res.status_code)
-assert res.status_code == 200
-
-with app.app_context():
-    db = get_db()
-    barang_baru = db.execute(
-        "SELECT * FROM barang_titipan WHERE kode = ?", (kode_usulan_baru,)
-    ).fetchone()
-    assert barang_baru["aktif"] == 1
-    stok_usulan_akhir = db.execute(
-        ambil_stok, (tid_sbk, barang_baru["id"])
-    ).fetchone()[0]
-    assert stok_usulan_akhir == 2, (stok_usulan_awal, stok_usulan_akhir)
+res = tenan.get("/penerimaan")
+assert b'name="barang_id"' in res.data
+assert b'name="kode_barang_baru"' not in res.data
+assert b'name="nama_barang_baru"' not in res.data
+assert b"Barang baru dibuat lewat menu Tenan" in res.data
 
 # --- Admin mengubah hak akses role kasir ---
 def semua_hak():
