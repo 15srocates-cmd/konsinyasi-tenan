@@ -1928,17 +1928,8 @@ def penjualan():
            ORDER BY tanggal DESC, created_at DESC""",
         (awal, akhir),
     ).fetchall()
-    barangs = db.execute(
-        """SELECT b.*, t.nama AS tenan, COALESCE(s.qty, 0) AS stok
-           FROM barang_titipan b
-           JOIN tenan t ON t.id = b.tenan_id
-           LEFT JOIN stok_titipan s
-             ON s.barang_id = b.id AND s.tenan_id = b.tenan_id
-           WHERE b.aktif = 1 ORDER BY t.nama, b.kode"""
-    ).fetchall()
     return render_template(
-        "penjualan.html", rows=rows, barangs=barangs, today=today(),
-        nama_kasir=current_user()["nama"],
+        "penjualan.html", rows=rows,
         ringkasan=ringkasan_penjualan(db, awal, akhir),
         filter_awal=awal, filter_akhir=akhir, periode=periode,
         periode_opsi=PERIODE_PENJUALAN,

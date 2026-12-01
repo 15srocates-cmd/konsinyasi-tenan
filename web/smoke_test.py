@@ -506,6 +506,9 @@ assert b"Grafik Penjualan per Jam" in res.data
 assert b"Grafik Penjualan per Hari" in res.data
 assert b"Subtotal penjualan" in res.data
 assert b"JUAL-SMOKE-001" in res.data
+assert b"Catat Penjualan" not in res.data
+assert b'name="nomor"' not in res.data
+assert b"Simpan Penjualan" not in res.data
 
 awal, akhir, _periode = filter_waktu_penjualan({
     "periode": "custom",
