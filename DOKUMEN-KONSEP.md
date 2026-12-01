@@ -194,6 +194,10 @@ Pilih penjualan → pilih barang → qty → kondisi: bisa dijual / tidak
 → koreksi hutang & komisi
 ```
 
+Pada tampilan menu **Retur**, hanya form dan riwayat **Retur ke Tenan** yang ditampilkan.
+Alur retur konsumen di atas tidak tersedia lewat UI menu tersebut, tetapi data/riwayatnya
+tetap dipertimbangkan dalam laporan harian Tenan.
+
 ### Settlement
 
 ```

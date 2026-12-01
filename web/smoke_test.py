@@ -22,6 +22,12 @@ for page in pages:
     print(f"GET {page:14} -> {res.status_code}")
     assert res.status_code == 200, page
 
+res = client.get("/retur")
+print("GET /retur hanya Retur ke Tenan ->", res.status_code)
+assert b"Retur ke Tenan" in res.data
+assert b"Retur Konsumen" not in res.data
+assert b'name="penjualan_item_id"' not in res.data
+
 res = client.get("/")
 print("Dashboard: stok titipan hilang, grafik pendapatan tampil")
 assert b"Stok titipan" not in res.data

@@ -22,6 +22,7 @@ Aplikasi web Flask + SQLite sudah berjalan dan diuji. Fitur yang sudah ada:
 - Role `tenan` sebagai Pengisi Tenan: input titipan berstatus `PENDING`, terbatas pada Tenan sendiri; Penerimaan wajib memilih barang yang sudah ada, tidak bisa membuat barang baru (barang baru dibuat lewat menu Tenan → Input Barang)
 - Kartu **Menunggu Validasi** di Dashboard admin untuk approve/reject; tidak ada halaman Waiting Room terpisah
 - Laporan Harian Tenan (`/portal/laporan-harian`): barang habis, reject/rusak/ditolak, expired; hanya data Tenan sendiri
+- Menu **Retur** hanya menampilkan form dan riwayat **Retur ke Tenan**; form/riwayat retur konsumen tidak ditampilkan. Logika dan data retur konsumen lama tetap tersimpan untuk laporan harian Tenan
 - Redirect aman: jika `dashboard.view` kasir dicabut, `/` langsung ke `/kasir`, tidak loop
 - PostgreSQL schema sudah disiapkan, tetapi belum dipakai (belum terpasang di mesin)
 
@@ -86,6 +87,7 @@ python -c "import os,tempfile,runpy,app; app.DB_PATH=os.path.join(tempfile.gette
 - Edit Tenan memakai popup, bukan halaman terpisah; field mengikuti kolom daftar Tenan. `kode_prefix` bisa diubah dan kode barang Tenan ikut disesuaikan (riwayat tetap memakai `barang_id`, bukan kode)
 - Analitik Penjualan: subtotal `qty × harga jual` dipakai untuk riwayat, terlaris, dan grafik; terlaris diurutkan dari qty; grafik jam merupakan agregat lintas hari; filter waktu tersedia, tanpa filter Tenan
 - Tab **Penjualan** hanya menampilkan laporan; form input manual **Catat Penjualan** tidak ditampilkan dan transaksi dibuat lewat **Kasir**
+- Menu **Retur** hanya menampilkan alur **Retur ke Tenan**; retur konsumen tidak ditampilkan di menu tersebut
 
 ## 6. Yang belum dikerjakan
 

@@ -2041,15 +2041,6 @@ def retur():
             flash(f"Gagal: {exc}", "err")
         return redirect(url_for("retur"))
 
-    item_jual = db.execute(
-        """SELECT pi.id, pi.qty, pi.harga_jual_saat_jual,
-                  b.kode, b.nama AS barang, p.nomor AS nota, t.nama AS tenan
-           FROM penjualan_item pi
-           JOIN penjualan p ON p.id = pi.penjualan_id
-           JOIN barang_titipan b ON b.id = pi.barang_id
-           JOIN tenan t ON t.id = b.tenan_id
-           ORDER BY p.tanggal DESC LIMIT 30"""
-    ).fetchall()
     barangs = db.execute(
         """SELECT b.*, t.nama AS tenan, COALESCE(s.qty, 0) AS stok
            FROM barang_titipan b
@@ -2065,16 +2056,8 @@ def retur():
            JOIN retur_tenan_item ri ON ri.retur_tenan_id = r.id
            GROUP BY r.id ORDER BY r.tanggal DESC"""
     ).fetchall()
-    retur_konsumen_rows = db.execute(
-        """SELECT r.*, p.nomor AS nota, SUM(ri.qty) AS total_qty
-           FROM retur_konsumen r
-           JOIN penjualan p ON p.id = r.penjualan_id
-           JOIN retur_konsumen_item ri ON ri.retur_konsumen_id = r.id
-           GROUP BY r.id ORDER BY r.tanggal DESC"""
-    ).fetchall()
     return render_template(
-        "retur.html", item_jual=item_jual, barangs=barangs,
-        retur_tenan_rows=retur_tenan_rows, retur_konsumen_rows=retur_konsumen_rows,
+        "retur.html", barangs=barangs, retur_tenan_rows=retur_tenan_rows,
         today=today(),
     )
 

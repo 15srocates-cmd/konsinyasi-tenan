@@ -68,7 +68,7 @@ New-NetFirewallRule -DisplayName "Konsinyasi Flask 5000" -Direction Inbound -Pro
 3. **Barang Titipan** — hanya menampilkan daftar barang yang sudah ada. Untuk menambah atau mengedit barang, gunakan menu **Tenan**.
 4. **Penerimaan** — role `tenan` mengajukan titipan masuk berstatus `PENDING`; wajib memilih barang yang sudah ada (tidak ada input barang baru); stok bertambah setelah admin menyetujui di Dashboard (mutasi `TERIMA`)
 5. **Penjualan** — halaman laporan/analitik saja; kartu input **Catat Penjualan** tidak ditampilkan. Input transaksi dilakukan di menu **Kasir**. Tersedia filter waktu (hari ini / 7 hari / 30 hari / rentang sendiri), ringkasan subtotal penjualan, daftar **Barang Paling Banyak Terjual** (diurutkan dari qty), grafik penjualan **per jam** (agregat lintas hari) dan **per hari**, serta riwayat penjualan. Semua grafik memakai subtotal `qty × harga jual`, bukan total akhir nota.
-6. **Retur** — retur konsumen (masuk stok atau retur Tenan) dan retur barang tak laku
+6. **Retur** — hanya menampilkan form dan riwayat **Retur ke Tenan** (barang tak laku/expired). Form dan riwayat retur konsumen tidak ditampilkan di menu ini; data retur konsumen lama tetap dipakai laporan harian Tenan.
 7. **Settlement** — rekap per periode, ringkasan + drill-down per barang, status `DRAFT → DISETUJUI → DIBAYAR`
 8. **Dashboard** — kartu **Menunggu Validasi** untuk admin (approve/reject pengajuan Tenan), grafik pendapatan 7 hari terakhir (pendapatan toko vs penjualan), hutang per Tenan, settlement jatuh tempo; stok titipan tidak ditampilkan di dashboard
 9. **Laporan Harian Tenan** — `/portal/laporan-harian`: daftar barang habis, reject/rusak/ditolak, dan expired menurut tanggal; hanya data Tenan yang sedang login
@@ -80,7 +80,7 @@ Semua halaman memerlukan login. Akun contoh (dibuat otomatis saat reset):
 | Username | Password | Role | Kewenangan |
 |---|---|---|---|
 | `admin` | `admin123` | admin | Semua menu, termasuk Tenan (input barang + Edit / Aturan), Penerimaan, Settlement, User |
-| `kasir` | `kasir123` | kasir | Dashboard, Barang (lihat), Penjualan, Kasir, Retur konsumen |
+| `kasir` | `kasir123` | kasir | Dashboard, Barang (lihat), Penjualan, Kasir, Retur ke Tenan |
 | `manajer` | `manajer123` | manajer | Dashboard, Barang/Penjualan/Retur (lihat), Settlement |
 | `tenan1` | `tenan123` | tenan | Pengisi + pemilik data **Sukabakmi**: Input Titipan, Portal, Laporan Harian |
 | `tenan2` | `tenan123` | tenan | Pengisi + pemilik data Sari Dagang |
