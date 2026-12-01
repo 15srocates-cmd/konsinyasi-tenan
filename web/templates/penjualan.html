@@ -3,6 +3,44 @@
 {% block content %}
 
 <div class="card">
+  <h2>Filter Waktu Penjualan</h2>
+  <form method="get" action="{{ url_for('penjualan') }}">
+    <div class="row">
+      <div>
+        <label>Pilihan waktu</label>
+        <select name="periode">
+          {% for nilai, label in periode_opsi %}
+          <option value="{{ nilai }}" {% if nilai == periode %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div><label>Dari</label><input name="tanggal_awal" type="date" value="{{ filter_awal }}"></div>
+      <div><label>Sampai</label><input name="tanggal_akhir" type="date" value="{{ filter_akhir }}"></div>
+      <div><label>&nbsp;</label><button type="submit">Terapkan</button></div>
+    </div>
+  </form>
+  <div class="muted" style="margin-top:8px">
+    Semua angka pada halaman ini memakai <strong>subtotal penjualan</strong> (qty × harga jual),
+    bukan total akhir nota yang sudah termasuk diskon/charge.
+  </div>
+</div>
+
+<div class="grid grid-3" style="margin-top:12px">
+  <div class="card stat">
+    <div class="label">Subtotal penjualan</div>
+    <div class="value">Rp {{ ringkasan.total_penjualan | rupiah }}</div>
+  </div>
+  <div class="card stat">
+    <div class="label">Komisi / margin</div>
+    <div class="value">Rp {{ ringkasan.total_komisi | rupiah }}</div>
+  </div>
+  <div class="card stat">
+    <div class="label">Jumlah nota</div>
+    <div class="value">{{ ringkasan.jumlah_nota }}</div>
+  </div>
+</div>
+
+<div class="card">
   <h2>Catat Penjualan</h2>
   <form method="post">
     <div class="row">
@@ -44,11 +82,75 @@
   </form>
 </div>
 
+<div class="grid grid-2" style="margin-top:12px">
+  <div class="card">
+    <h2>Barang Paling Banyak Terjual</h2>
+    <div class="muted">Diurutkan dari total qty terjual pada rentang waktu yang dipilih.</div>
+    {% if ringkasan.terlaris %}
+    <table style="margin-top:8px">
+      <thead>
+        <tr><th>Barang</th><th>Tenan</th><th class="num">Qty</th><th class="num">Subtotal</th><th class="num">Nota</th></tr>
+      </thead>
+      <tbody>
+        {% for r in ringkasan.terlaris %}
+        <tr>
+          <td><strong>{{ r.kode }}</strong> — {{ r.nama }}</td>
+          <td>{{ r.tenan }}</td>
+          <td class="num"><strong>{{ r.qty_terjual }}</strong></td>
+          <td class="num">{{ r.penjualan | rupiah }}</td>
+          <td class="num">{{ r.jumlah_nota }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<div class="empty">Belum ada penjualan pada rentang ini.</div>{% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Grafik Penjualan per Jam</h2>
+    <div class="muted">Agregat 00–23 lintas hari. Arahkan kursor ke batang untuk melihat nilainya.</div>
+    <div class="grafik-scroll">
+      <div class="grafik grafik-analitik grafik-jam">
+        {% for r in ringkasan.grafik_jam %}
+        <div class="grafik-hari">
+          <div class="grafik-pasangan">
+            <div class="grafik-batang penjualan"
+                 style="height: {{ (r.penjualan / ringkasan.maks_jam * 100) | round | int }}%"
+                 title="Jam {{ r.jam }} — Rp {{ r.penjualan | rupiah }}"></div>
+          </div>
+          <div class="grafik-label">{{ r.jam }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Grafik Penjualan per Hari</h2>
+  <div class="muted">Hari tanpa transaksi tetap tampil dengan nilai 0.</div>
+  <div class="grafik-scroll">
+    <div class="grafik grafik-analitik grafik-harian">
+      {% for r in ringkasan.grafik_hari %}
+      <div class="grafik-hari">
+        <div class="grafik-pasangan">
+          <div class="grafik-batang penjualan"
+               style="height: {{ (r.penjualan / ringkasan.maks_hari * 100) | round | int }}%"
+               title="{{ r.tanggal }} — Rp {{ r.penjualan | rupiah }}"></div>
+        </div>
+        <div class="grafik-label">{{ r.tanggal[5:] }}</div>
+        <div class="grafik-nilai">{{ r.penjualan | rupiah }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
 <div class="card">
   <h2>Riwayat Penjualan</h2>
   {% if rows %}
   <table>
-    <thead><tr><th>No. nota</th><th>Tanggal</th><th>Kasir</th><th>Metode</th><th class="num">Penjualan</th><th class="num">Komisi/Margin</th><th class="num">Hutang bersih</th></tr></thead>
+    <thead><tr><th>No. nota</th><th>Tanggal</th><th>Kasir</th><th>Metode</th><th class="num">Subtotal penjualan</th><th class="num">Komisi/Margin</th><th class="num">Hutang bersih</th></tr></thead>
     <tbody>
       {% for r in rows %}
       <tr>

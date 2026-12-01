@@ -67,7 +67,7 @@ New-NetFirewallRule -DisplayName "Konsinyasi Flask 5000" -Direction Inbound -Pro
 2. **Kesepakatan Barang** — bukan lagi sub-tab; aturan berada langsung pada barang dan diubah lewat tombol **Edit / Aturan** di menu Tenan. URL lama `/kesepakatan-barang` masih diterima. Aturan lama diarsipkan saat diubah.
 3. **Barang Titipan** — hanya menampilkan daftar barang yang sudah ada. Untuk menambah atau mengedit barang, gunakan menu **Tenan**.
 4. **Penerimaan** — role `tenan` mengajukan titipan masuk berstatus `PENDING`; wajib memilih barang yang sudah ada (tidak ada input barang baru); stok bertambah setelah admin menyetujui di Dashboard (mutasi `TERIMA`)
-5. **Penjualan** — input hingga 3 barang; komisi/margin dan hutang dihitung otomatis dari aturan barang
+5. **Penjualan** — input hingga 3 barang; komisi/margin dan hutang dihitung otomatis dari aturan barang. Halaman ini juga menampilkan filter waktu (hari ini / 7 hari / 30 hari / rentang sendiri), ringkasan subtotal penjualan, daftar **Barang Paling Banyak Terjual** (diurutkan dari qty), grafik penjualan **per jam** (agregat lintas hari) dan **per hari**, serta riwayat penjualan. Semua grafik memakai subtotal `qty × harga jual`, bukan total akhir nota.
 6. **Retur** — retur konsumen (masuk stok atau retur Tenan) dan retur barang tak laku
 7. **Settlement** — rekap per periode, ringkasan + drill-down per barang, status `DRAFT → DISETUJUI → DIBAYAR`
 8. **Dashboard** — kartu **Menunggu Validasi** untuk admin (approve/reject pengajuan Tenan), grafik pendapatan 7 hari terakhir (pendapatan toko vs penjualan), hutang per Tenan, settlement jatuh tempo; stok titipan tidak ditampilkan di dashboard

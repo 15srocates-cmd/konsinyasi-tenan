@@ -177,6 +177,12 @@ Pilih Tenan → cari barang → qty → sistem ambil harga jual aktif
 → Mutasi JUAL (-qty), hutang & komisi terbentuk
 ```
 
+Analitik pada menu **Penjualan** memakai filter waktu (hari ini / 7 hari / 30 hari / rentang sendiri):
+riwayat penjualan, daftar barang paling banyak terjual (diurutkan dari total qty),
+grafik penjualan per jam (agregat 00–23 lintas hari), dan grafik per hari.
+Nilai yang ditampilkan adalah **subtotal penjualan** (`qty × harga jual`),
+bukan total akhir nota setelah diskon/charge.
+
 ### Retur konsumen
 
 ```

@@ -201,6 +201,14 @@ tr.habis, .produk.habis { opacity: .5; }
 .grafik-batang.penjualan { background: #93c5fd; }
 .grafik-label { font-size: 11px; color: #6b7280; margin-top: 6px; }
 .grafik-nilai { font-size: 11px; font-weight: 600; margin-top: 2px; }
+.grafik-scroll { overflow-x: auto; padding-bottom: 6px; }
+.grafik-analitik { min-width: max-content; gap: 6px; }
+.grafik-analitik .grafik-hari { flex: 0 0 48px; }
+.grafik-analitik .grafik-batang { width: 16px; }
+.grafik-analitik .grafik-label { white-space: nowrap; }
+.grafik-jam .grafik-hari { flex-basis: 36px; }
+.grafik-harian .grafik-hari { flex-basis: 64px; }
+.grafik-harian .grafik-nilai { font-size: 10px; }
 @media (max-width: 720px) {
   .grafik { gap: 4px; }
   .grafik-batang { width: 12px; }

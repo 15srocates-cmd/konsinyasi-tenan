@@ -1,7 +1,7 @@
 # Status Proyek — Konsinyasi Tenan
 
 Catatan serah terima supaya pekerjaan bisa dilanjutkan kapan saja.
-Diperbarui: **27 November 2026**.
+Diperbarui: **1 Desember 2026**.
 
 ## 1. Keadaan saat ini
 
@@ -17,6 +17,7 @@ Aplikasi web Flask + SQLite sudah berjalan dan diuji. Fitur yang sudah ada:
 - Tambah Tenan: kode prefix otomatis terisi dari huruf pertama setiap kata pada Nama Tenan (mis. `Mitra Niaga Utama` → `MNU`), masih bisa diubah manual; field bank terpisah menjadi **Nama Bank** dan **Nomor Rekening** (juga bisa diedit, tampil di daftar Tenan)
 - Edit Tenan lewat **popup** pada daftar Tenan: kode, nama, kontak, bank, rekening, periode, cutoff, tempo; perubahan kode otomatis menyesuaikan kode barang Tenan tersebut
 - Tenan hanya berisi master data + **periode pembayaran**; Tenan tidak punya kesepakatan model/komisi. Alur di menu Tenan: **Tambah Tenan → Input Barang → daftar Barang Milik Tenan**. Kode barang otomatis per Tenan (`PREFIX-001`, dst.) dan model B/A + komisi persen/tetap diisi langsung saat input barang. Sub-tab **Kesepakatan Barang** dihapus; untuk mengubah aturan, daftar barang memakai tombol **Edit / Aturan** yang membuka form edit barang. URL lama `/kesepakatan-barang` tetap diterima. Menu **Barang Titipan** hanya menampilkan barang yang sudah ada. Periode & jatuh tempo tetap per Tenan sesuai Pilihan B
+- Menu **Penjualan** memiliki filter waktu (hari ini / 7 hari / 30 hari / rentang sendiri), ringkasan subtotal penjualan, daftar **Barang Paling Banyak Terjual** berdasarkan qty, grafik penjualan per jam (agregat lintas hari 00–23), grafik per hari, dan riwayat yang ikut terfilter. Semua analitik memakai subtotal `qty × harga jual`, bukan `total_akhir`
 - Dashboard tidak lagi menampilkan stok titipan; diganti grafik pendapatan 7 hari terakhir (komisi/margin vs penjualan) + stat pendapatan hari ini
 - Role `tenan` sebagai Pengisi Tenan: input titipan berstatus `PENDING`, terbatas pada Tenan sendiri; Penerimaan wajib memilih barang yang sudah ada, tidak bisa membuat barang baru (barang baru dibuat lewat menu Tenan → Input Barang)
 - Kartu **Menunggu Validasi** di Dashboard admin untuk approve/reject; tidak ada halaman Waiting Room terpisah
@@ -83,6 +84,7 @@ python -c "import os,tempfile,runpy,app; app.DB_PATH=os.path.join(tempfile.gette
 - Barang lama (`SD-001`, `SD-002`, `MN-001`, `BJ-001`) tetap ada sebagai data uji tetapi `aktif = 0`
 - Tenan tidak bisa diubah di form edit barang agar riwayat penjualan tidak berpindah
 - Edit Tenan memakai popup, bukan halaman terpisah; field mengikuti kolom daftar Tenan. `kode_prefix` bisa diubah dan kode barang Tenan ikut disesuaikan (riwayat tetap memakai `barang_id`, bukan kode)
+- Analitik Penjualan: subtotal `qty × harga jual` dipakai untuk riwayat, terlaris, dan grafik; terlaris diurutkan dari qty; grafik jam merupakan agregat lintas hari; filter waktu tersedia, tanpa filter Tenan
 
 ## 6. Yang belum dikerjakan
 

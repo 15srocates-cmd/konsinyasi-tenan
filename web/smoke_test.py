@@ -2,7 +2,8 @@ from datetime import date, timedelta
 
 from app import (
     DEFAULT_ACCESS, PERMISSIONS, ROLES, app,
-    catat_penerimaan, catat_penjualan, get_db, today,
+    catat_penerimaan, catat_penjualan, filter_waktu_penjualan,
+    get_db, ringkasan_penjualan, today,
 )
 
 client = app.test_client()
@@ -494,6 +495,65 @@ assert b"Input Manual" in res.data
 assert b"Detail Pesanan" in res.data
 assert b"Kode QRIS" in res.data
 assert b"Add Charge or Discount" in res.data
+
+# --- Analitik tab Penjualan ---
+res = client.get("/penjualan")
+print("GET /penjualan analitik ->", res.status_code)
+assert res.status_code == 200
+assert b"Filter Waktu Penjualan" in res.data
+assert b"Barang Paling Banyak Terjual" in res.data
+assert b"Grafik Penjualan per Jam" in res.data
+assert b"Grafik Penjualan per Hari" in res.data
+assert b"Subtotal penjualan" in res.data
+assert b"JUAL-SMOKE-001" in res.data
+
+awal, akhir, _periode = filter_waktu_penjualan({
+    "periode": "custom",
+    "tanggal_awal": today(),
+    "tanggal_akhir": today(),
+})
+with app.app_context():
+    db = get_db()
+    subtotal = db.execute(
+        """SELECT COALESCE(SUM(pi.qty * pi.harga_jual_saat_jual), 0)
+           FROM penjualan p
+           JOIN penjualan_item pi ON pi.penjualan_id = p.id
+           WHERE p.tanggal BETWEEN ? AND ?""",
+        (awal, akhir),
+    ).fetchone()[0]
+    ring = ringkasan_penjualan(db, awal, akhir)
+    print("Ringkasan penjualan:", {
+        "subtotal": ring["total_penjualan"],
+        "nota": ring["jumlah_nota"],
+        "jam": len(ring["grafik_jam"]),
+        "hari": len(ring["grafik_hari"]),
+    })
+    assert ring["total_penjualan"] == subtotal
+    assert sum(r["penjualan"] for r in ring["grafik_jam"]) == subtotal
+    assert sum(r["penjualan"] for r in ring["grafik_hari"]) == subtotal
+    assert len(ring["grafik_jam"]) == 24
+    assert len(ring["grafik_hari"]) == 1
+    assert ring["terlaris"]
+    assert sum(r["qty_terjual"] for r in ring["terlaris"]) == ring["total_qty"]
+
+res = client.get("/penjualan", query_string={
+    "periode": "custom",
+    "tanggal_awal": "2000-01-01",
+    "tanggal_akhir": "2000-01-02",
+})
+print("GET /penjualan rentang kosong ->", res.status_code)
+assert res.status_code == 200
+assert b"JUAL-SMOKE-001" not in res.data
+assert b"Belum ada penjualan." in res.data
+
+res = client.get("/penjualan", query_string={
+    "periode": "hari_ini",
+    "tanggal_awal": "2000-01-01",
+    "tanggal_akhir": "2000-01-02",
+})
+print("GET /penjualan preset hari ini ->", res.status_code)
+assert res.status_code == 200
+assert b"JUAL-SMOKE-001" in res.data
 
 res = client.get("/")
 print("GET dashboard akhir ->", res.status_code)

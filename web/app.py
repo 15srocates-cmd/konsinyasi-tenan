@@ -194,6 +194,124 @@ def rupiah(value) -> str:
 app.jinja_env.filters["rupiah"] = rupiah
 
 
+PERIODE_PENJUALAN = (
+    ("hari_ini", "Hari ini"),
+    ("7_hari", "7 hari terakhir"),
+    ("30_hari", "30 hari terakhir"),
+    ("custom", "Rentang sendiri"),
+)
+
+
+def _tanggal_aman(nilai, fallback: str) -> str:
+    try:
+        return date.fromisoformat(nilai).isoformat()
+    except (TypeError, ValueError):
+        return fallback
+
+
+def filter_waktu_penjualan(args) -> tuple[str, str, str]:
+    """Ambil rentang tanggal untuk analitik Penjualan."""
+    hari_ini = date.today()
+    awal = (hari_ini - timedelta(days=6)).isoformat()
+    akhir = hari_ini.isoformat()
+    periode = args.get("periode") or "7_hari"
+
+    if periode == "hari_ini":
+        awal = akhir = hari_ini.isoformat()
+    elif periode == "30_hari":
+        awal = (hari_ini - timedelta(days=29)).isoformat()
+    elif periode == "custom":
+        awal = _tanggal_aman(args.get("tanggal_awal"), awal)
+        akhir = _tanggal_aman(args.get("tanggal_akhir"), akhir)
+        if awal > akhir:
+            awal, akhir = akhir, awal
+        if akhir > hari_ini.isoformat():
+            akhir = hari_ini.isoformat()
+        if (date.fromisoformat(akhir) - date.fromisoformat(awal)).days > 365:
+            awal = (date.fromisoformat(akhir) - timedelta(days=365)).isoformat()
+    elif periode != "7_hari":
+        periode = "7_hari"
+    return awal, akhir, periode
+
+
+def ringkasan_penjualan(db, awal: str, akhir: str) -> dict:
+    """Ringkasan Penjualan: subtotal item, terlaris, grafik jam, grafik hari."""
+    total = db.execute(
+        """SELECT COALESCE(SUM(pi.qty * pi.harga_jual_saat_jual), 0) AS penjualan,
+                  COALESCE(SUM(pi.qty * pi.komisi_per_unit_saat_jual), 0) AS komisi,
+                  COALESCE(SUM(pi.qty), 0) AS qty
+           FROM penjualan p
+           JOIN penjualan_item pi ON pi.penjualan_id = p.id
+           WHERE p.tanggal BETWEEN ? AND ?""",
+        (awal, akhir),
+    ).fetchone()
+    jumlah_nota = db.execute(
+        "SELECT COUNT(*) AS n FROM penjualan WHERE tanggal BETWEEN ? AND ?",
+        (awal, akhir),
+    ).fetchone()["n"]
+
+    terlaris = db.execute(
+        """SELECT b.kode, b.nama, t.nama AS tenan,
+                  SUM(pi.qty) AS qty_terjual,
+                  SUM(pi.qty * pi.harga_jual_saat_jual) AS penjualan,
+                  COUNT(DISTINCT p.id) AS jumlah_nota
+           FROM penjualan_item pi
+           JOIN penjualan p ON p.id = pi.penjualan_id
+           JOIN barang_titipan b ON b.id = pi.barang_id
+           JOIN tenan t ON t.id = b.tenan_id
+           WHERE p.tanggal BETWEEN ? AND ?
+           GROUP BY b.id, b.kode, b.nama, t.nama
+           ORDER BY qty_terjual DESC, penjualan DESC
+           LIMIT 10""",
+        (awal, akhir),
+    ).fetchall()
+
+    per_hari = db.execute(
+        """SELECT p.tanggal AS tanggal,
+                  COALESCE(SUM(pi.qty * pi.harga_jual_saat_jual), 0) AS penjualan
+           FROM penjualan p
+           JOIN penjualan_item pi ON pi.penjualan_id = p.id
+           WHERE p.tanggal BETWEEN ? AND ?
+           GROUP BY p.tanggal ORDER BY p.tanggal""",
+        (awal, akhir),
+    ).fetchall()
+    peta_hari = {r["tanggal"]: r["penjualan"] for r in per_hari}
+    grafik_hari = []
+    hari = date.fromisoformat(awal)
+    akhir_hari = date.fromisoformat(akhir)
+    while hari <= akhir_hari:
+        iso = hari.isoformat()
+        grafik_hari.append({"tanggal": iso, "penjualan": int(peta_hari.get(iso, 0) or 0)})
+        hari += timedelta(days=1)
+
+    per_jam = db.execute(
+        """SELECT strftime('%H', p.created_at, 'localtime') AS jam,
+                  COALESCE(SUM(pi.qty * pi.harga_jual_saat_jual), 0) AS penjualan
+           FROM penjualan p
+           JOIN penjualan_item pi ON pi.penjualan_id = p.id
+           WHERE p.tanggal BETWEEN ? AND ?
+           GROUP BY jam ORDER BY jam""",
+        (awal, akhir),
+    ).fetchall()
+    peta_jam = {r["jam"]: r["penjualan"] for r in per_jam if r["jam"]}
+    grafik_jam = [
+        {"jam": f"{jam:02d}", "penjualan": int(peta_jam.get(f"{jam:02d}", 0) or 0)}
+        for jam in range(24)
+    ]
+
+    return {
+        "total_penjualan": int(total["penjualan"] or 0),
+        "total_komisi": int(total["komisi"] or 0),
+        "total_qty": int(total["qty"] or 0),
+        "jumlah_nota": int(jumlah_nota or 0),
+        "terlaris": terlaris,
+        "grafik_jam": grafik_jam,
+        "grafik_hari": grafik_hari,
+        "maks_jam": max([r["penjualan"] for r in grafik_jam] + [1]),
+        "maks_hari": max([r["penjualan"] for r in grafik_hari] + [1]),
+    }
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
@@ -1803,7 +1921,13 @@ def penjualan():
             flash(f"Gagal: {exc}", "err")
         return redirect(url_for("penjualan"))
 
-    rows = db.execute("SELECT * FROM penjualan ORDER BY tanggal DESC, created_at DESC").fetchall()
+    awal, akhir, periode = filter_waktu_penjualan(request.args)
+    rows = db.execute(
+        """SELECT * FROM penjualan
+           WHERE tanggal BETWEEN ? AND ?
+           ORDER BY tanggal DESC, created_at DESC""",
+        (awal, akhir),
+    ).fetchall()
     barangs = db.execute(
         """SELECT b.*, t.nama AS tenan, COALESCE(s.qty, 0) AS stok
            FROM barang_titipan b
@@ -1815,6 +1939,9 @@ def penjualan():
     return render_template(
         "penjualan.html", rows=rows, barangs=barangs, today=today(),
         nama_kasir=current_user()["nama"],
+        ringkasan=ringkasan_penjualan(db, awal, akhir),
+        filter_awal=awal, filter_akhir=akhir, periode=periode,
+        periode_opsi=PERIODE_PENJUALAN,
     )
 
 
