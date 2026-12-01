@@ -63,8 +63,8 @@ New-NetFirewallRule -DisplayName "Konsinyasi Flask 5000" -Direction Inbound -Pro
 
 ## Yang bisa dicoba
 
-1. **Tenan** — alur lengkap: **Tambah Tenan** → tab **Input Barang** → tab **Kesepakatan Barang**. Kode barang otomatis `PREFIX-001`, `PREFIX-002`, … per Tenan; model B/A dan komisi persen/tetap diisi langsung saat input barang. Setelah disimpan, tab Kesepakatan menampilkan barang baru dengan aturannya. Juga tersedia **Atur Periode Pembayaran** dan popup **Edit** Tenan. Tenan tidak memiliki kesepakatan model/komisi.
-2. **Kesepakatan Barang** — menjadi tab di dalam menu Tenan untuk melihat/mengubah aturan barang yang sudah ada. Aturan lama diarsipkan saat diubah.
+1. **Tenan** — alur lengkap: **Tambah Tenan** → **Input Barang** → daftar **Barang Milik Tenan**. Kode barang otomatis `PREFIX-001`, `PREFIX-002`, … per Tenan; model B/A dan komisi persen/tetap diisi langsung saat input barang. Untuk mengubah aturan, klik **Edit / Aturan** pada barang yang bersangkutan. Juga tersedia **Atur Periode Pembayaran** dan popup **Edit** Tenan. Tenan tidak memiliki kesepakatan model/komisi.
+2. **Kesepakatan Barang** — bukan lagi sub-tab; aturan berada langsung pada barang dan diubah lewat tombol **Edit / Aturan** di menu Tenan. URL lama `/kesepakatan-barang` masih diterima. Aturan lama diarsipkan saat diubah.
 3. **Barang Titipan** — hanya menampilkan daftar barang yang sudah ada. Untuk menambah atau mengedit barang, gunakan menu **Tenan**.
 4. **Penerimaan** — role `tenan` mengajukan titipan masuk berstatus `PENDING`; kode barang baru otomatis jika dikosongkan; stok baru bertambah setelah admin menyetujui di Dashboard (mutasi `TERIMA`)
 5. **Penjualan** — input hingga 3 barang; komisi/margin dan hutang dihitung otomatis dari aturan barang
@@ -79,7 +79,7 @@ Semua halaman memerlukan login. Akun contoh (dibuat otomatis saat reset):
 
 | Username | Password | Role | Kewenangan |
 |---|---|---|---|
-| `admin` | `admin123` | admin | Semua menu, termasuk Tenan (dengan tab Kesepakatan Barang), Penerimaan, Settlement, User |
+| `admin` | `admin123` | admin | Semua menu, termasuk Tenan (input barang + Edit / Aturan), Penerimaan, Settlement, User |
 | `kasir` | `kasir123` | kasir | Dashboard, Barang (lihat), Penjualan, Kasir, Retur konsumen |
 | `manajer` | `manajer123` | manajer | Dashboard, Barang/Penjualan/Retur (lihat), Settlement |
 | `tenan1` | `tenan123` | tenan | Pengisi + pemilik data **Sukabakmi**: Input Titipan, Portal, Laporan Harian |

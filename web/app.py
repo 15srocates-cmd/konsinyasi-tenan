@@ -1578,7 +1578,7 @@ def kesepakatan_barang():
         if not can("barang.edit"):
             flash("Anda tidak memiliki kewenangan mengubah aturan barang.", "err")
             if request.form.get("dari") == "tenan":
-                return redirect(url_for("tenan", tab="kesepakatan"))
+                return redirect(url_for("tenan"))
             return redirect(url_for("kesepakatan_barang"))
         barang_id = request.form.get("barang_id", "")
         try:
@@ -1598,7 +1598,7 @@ def kesepakatan_barang():
             db.rollback()
             flash(f"Gagal: {exc}", "err")
         if request.form.get("dari") == "tenan":
-            return redirect(url_for("tenan", tab="kesepakatan", barang_id=barang_id))
+            return redirect(url_for("tenan"))
         return redirect(url_for("kesepakatan_barang"))
 
     rows = db.execute(
@@ -1642,20 +1642,20 @@ def barang():
                  int(request.form.get("harga_jual") or 0),
                  request.form.get("expired") or None),
             )
-            set_kesepakatan_barang(
-                db, bid,
-                request.form.get("model", "B"),
-                request.form.get("tipe_komisi", "persen"),
-                request.form.get("nilai_komisi", 0),
-            )
+            model = request.form.get("model", "B")
+            tipe = request.form.get("tipe_komisi", "persen")
+            nilai = request.form.get("nilai_komisi", 0)
+            set_kesepakatan_barang(db, bid, model, tipe, nilai)
             db.commit()
-            flash(f"Barang {kode} ditambahkan beserta kesepakatannya", "ok")
+            ringkas = f"Model {model}"
+            if model == "B":
+                satuan = "%" if tipe == "persen" else ""
+                ringkas += f", komisi {tipe} {nilai}{satuan}"
+            flash(f"Barang {kode} ditambahkan ({ringkas})", "ok")
         except (sqlite3.IntegrityError, ValueError, KeyError) as exc:
             db.rollback()
             flash(f"Gagal menambah barang: {exc}", "err")
-        if request.form.get("dari") == "tenan":
-            return redirect(url_for("tenan", tab="kesepakatan", barang_id=bid))
-        return redirect(url_for("barang"))
+        return redirect(url_for("tenan") if request.form.get("dari") == "tenan" else url_for("barang"))
 
     rows = db.execute(
         """SELECT b.*, t.nama AS tenan, COALESCE(s.qty, 0) AS stok,

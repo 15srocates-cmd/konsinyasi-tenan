@@ -94,8 +94,9 @@ assert b"Nama Bank" in res.data and b"edit-bank" in res.data
 assert b"Atur Periode Pembayaran" in res.data
 assert b"Input Barang Titipan" in res.data
 assert b"Barang Milik Tenan" in res.data
-assert b"Kesepakatan Barang" in res.data
-assert b'name="barang_id"' in res.data
+assert b"Edit / Aturan" in res.data
+assert b"tab-kesepakatan" not in res.data
+assert b'name="barang_id"' not in res.data
 assert b'name="dari"' in res.data
 assert b'id="input-kode"' in res.data and b"readonly" in res.data
 assert b'id="input-model"' in res.data
@@ -131,7 +132,7 @@ res = client.post(
 )
 print("POST input barang dari Tenan ->", res.status_code, res.headers.get("Location"))
 assert res.status_code == 302
-assert "/tenan?tab=kesepakatan&barang_id=" in res.headers["Location"]
+assert res.headers["Location"].endswith("/tenan")
 
 with app.app_context():
     db = get_db()
@@ -150,7 +151,7 @@ with app.app_context():
     assert aturan_awal["nilai_komisi"] == 1500
 bid_atur = otomatis["id"]
 
-# Simpan kesepakatan dari tab Tenan juga kembali ke tab tersebut.
+# URL lama /kesepakatan-barang tetap diterima dan kembali ke Tenan.
 res = client.post(
     "/kesepakatan-barang",
     data={
@@ -161,9 +162,9 @@ res = client.post(
         "nilai_komisi": "25",
     },
 )
-print("POST kesepakatan dari tab Tenan ->", res.status_code, res.headers.get("Location"))
+print("POST kesepakatan URL lama ->", res.status_code, res.headers.get("Location"))
 assert res.status_code == 302
-assert "/tenan?tab=kesepakatan&barang_id=" in res.headers["Location"]
+assert res.headers["Location"].endswith("/tenan")
 
 with app.app_context():
     db = get_db()
