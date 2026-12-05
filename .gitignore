@@ -12,14 +12,22 @@ __pycache__/
 .venv/
 venv/
 
-# File sementara
+# File sementara & laporan Excel lokal (data nyata — jangan di-commit ke repo publik)
 *.tmp
 *.log
+*.xlsx
+0
+opencode.jsonc
 
 # Proyek lain di workspace yang sama (bukan bagian konsinyasi)
+berita-dashboard/
 bp3-app/
 bp3-dashboard/
 dpp-pks-monitor/
+meriahai-usage/
 news-agent/
+pks-agent/
+rilis-backend/
+rilis-backend-clone/
 road-route-agent/
 sosmed-agent/

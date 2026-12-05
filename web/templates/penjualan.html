@@ -65,27 +65,44 @@
   </div>
 
   <div class="card">
-    <h2>Grafik Penjualan per Jam</h2>
-    <div class="muted">Agregat 00–23 lintas hari. Arahkan kursor ke batang untuk melihat nilainya.</div>
-    <div class="grafik-scroll">
-      <div class="grafik grafik-analitik grafik-jam">
-        {% for r in ringkasan.grafik_jam %}
-        <div class="grafik-hari">
-          <div class="grafik-pasangan">
-            <div class="grafik-batang penjualan"
-                 style="height: {{ (r.penjualan / ringkasan.maks_jam * 100) | round | int }}%"
-                 title="Jam {{ r.jam }} — Rp {{ r.penjualan | rupiah }}"></div>
-          </div>
-          <div class="grafik-label">{{ r.jam }}</div>
+    <h2>Penjualan berdasarkan Hari (Senin–Minggu)</h2>
+    <div class="muted">Agregat total penjualan dan jumlah nota per hari dalam seminggu pada rentang waktu yang dipilih.</div>
+    <div class="grafik" style="margin-top:8px">
+      {% for r in ringkasan.grafik_nama_hari %}
+      <div class="grafik-hari">
+        <div class="grafik-pasangan">
+          <div class="grafik-batang pendapatan"
+               style="height: {{ (r.penjualan / ringkasan.maks_nama_hari * 100) | round | int }}%"
+               title="{{ r.hari }} — Rp {{ r.penjualan | rupiah }} ({{ r.nota }} nota)"></div>
         </div>
-        {% endfor %}
+        <div class="grafik-label">{{ r.hari }}</div>
+        <div class="grafik-nilai">{{ r.penjualan | rupiah }}</div>
+        <div class="muted" style="font-size:10px">{{ r.nota }} nota</div>
       </div>
+      {% endfor %}
     </div>
   </div>
 </div>
 
 <div class="card">
-  <h2>Grafik Penjualan per Hari</h2>
+  <h2>Grafik Penjualan per Jam</h2>
+  <div class="muted">Agregat jam 07.00–24.00 lintas hari. Arahkan kursor ke batang untuk melihat nilainya.</div>
+  <div class="grafik grafik-jam-utuh" style="margin-top:8px">
+    {% for r in ringkasan.grafik_jam %}
+    <div class="grafik-hari">
+      <div class="grafik-pasangan">
+        <div class="grafik-batang penjualan"
+             style="height: {{ (r.penjualan / ringkasan.maks_jam * 100) | round | int }}%"
+             title="Jam {{ r.jam }}.00 — Rp {{ r.penjualan | rupiah }}"></div>
+      </div>
+      <div class="grafik-label">{{ r.jam }}.00</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <h2>Grafik Penjualan per Tanggal</h2>
   <div class="muted">Hari tanpa transaksi tetap tampil dengan nilai 0.</div>
   <div class="grafik-scroll">
     <div class="grafik grafik-analitik grafik-harian">
@@ -107,12 +124,22 @@
 <div class="card">
   <h2>Riwayat Penjualan</h2>
   {% if rows %}
+  <div class="muted" style="margin-bottom:8px">
+    Klik baris atau nomor nota untuk melihat rincian barang yang dibeli konsumen.
+  </div>
+  <style>
+    tr.klik-nota { cursor: pointer; }
+    tr.klik-nota:hover td { background: #f3f6fb; }
+    tr.klik-nota .nota-link { color: #1f4e78; font-weight: 600; text-decoration: underline; }
+  </style>
   <table>
     <thead><tr><th>No. nota</th><th>Tanggal</th><th>Kasir</th><th>Metode</th><th class="num">Subtotal penjualan</th><th class="num">Komisi/Margin</th><th class="num">Hutang bersih</th></tr></thead>
     <tbody>
       {% for r in rows %}
-      <tr>
-        <td>{{ r.nomor }}</td><td>{{ r.tanggal }}</td><td>{{ r.kasir or '-' }}</td>
+      <tr class="klik-nota" onclick="bukaDetailPenjualan('{{ r.id }}')">
+        <td><span class="nota-link">{{ r.nomor }}</span></td>
+        <td>{{ r.tanggal }}</td>
+        <td>{{ r.kasir or '-' }}</td>
         <td>{{ r.metode_bayar }}</td>
         <td class="num">{{ r.total_penjualan | rupiah }}</td>
         <td class="num">{{ r.total_komisi | rupiah }}</td>
@@ -123,5 +150,146 @@
   </table>
   {% else %}<div class="empty">Belum ada penjualan.</div>{% endif %}
 </div>
+
+<div id="modal-detail-penjualan" class="modal" style="display:none"
+     data-base-url="{{ url_for('penjualan') }}">
+  <div class="modal-card" style="max-width:820px;width:95%">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+      <div>
+        <h2 id="dp-nomor" style="margin-bottom:4px">Detail Transaksi</h2>
+        <div id="dp-meta" class="muted">Memuat data...</div>
+      </div>
+      <button type="button" class="secondary" onclick="tutupDetailPenjualan()">Tutup</button>
+    </div>
+
+    <div id="dp-catatan" class="muted" style="margin-top:10px;display:none"></div>
+
+    <div style="overflow-x:auto;margin-top:12px">
+      <table>
+        <thead>
+          <tr>
+            <th>Kode</th><th>Barang</th><th>Tenan</th>
+            <th class="num">Qty</th><th class="num">Harga</th>
+            <th class="num">Subtotal</th><th class="num">Komisi</th><th class="num">Hutang</th>
+          </tr>
+        </thead>
+        <tbody id="dp-items">
+          <tr><td colspan="8" class="muted">Memuat rincian...</td></tr>
+        </tbody>
+        <tfoot id="dp-foot"></tfoot>
+      </table>
+    </div>
+
+    <div class="actions" style="margin-top:14px;justify-content:flex-end">
+      <a id="dp-struk" class="button secondary" href="#" style="display:none">Buka Struk</a>
+      <button type="button" onclick="tutupDetailPenjualan()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function formatRupiah(n) {
+  return Number(n || 0).toLocaleString('id-ID');
+}
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function bukaDetailPenjualan(pid) {
+  var modal = document.getElementById('modal-detail-penjualan');
+  var baseUrl = modal.dataset.baseUrl;
+  var elNomor = document.getElementById('dp-nomor');
+  var elMeta = document.getElementById('dp-meta');
+  var elCatatan = document.getElementById('dp-catatan');
+  var elItems = document.getElementById('dp-items');
+  var elFoot = document.getElementById('dp-foot');
+  var elStruk = document.getElementById('dp-struk');
+
+  elNomor.textContent = 'Detail Transaksi';
+  elMeta.textContent = 'Memuat data...';
+  elCatatan.style.display = 'none';
+  elCatatan.textContent = '';
+  elItems.innerHTML = '<tr><td colspan="8" class="muted">Memuat rincian...</td></tr>';
+  elFoot.innerHTML = '';
+  elStruk.style.display = 'none';
+  modal.style.display = 'flex';
+
+  fetch(baseUrl + '/' + encodeURIComponent(pid) + '/detail')
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      if (!data.ok) {
+        elMeta.textContent = data.error || 'Gagal memuat detail.';
+        elItems.innerHTML = '<tr><td colspan="8" class="muted">Data tidak tersedia.</td></tr>';
+        return;
+      }
+      var p = data.penjualan;
+      elNomor.textContent = 'Nota ' + p.nomor;
+      elMeta.textContent =
+        p.tanggal + ' ' + p.jam + ' · Metode: ' + p.metode_bayar + ' · Kasir: ' + p.kasir;
+
+      var items = data.items || [];
+      var hanyaRekap = items.length === 1 && items[0].kode === 'SBK-000';
+      if (hanyaRekap) {
+        elCatatan.textContent =
+          'Catatan: Nota ini berasal dari import tab Summary POS (rekap total tanpa rincian produk).';
+        elCatatan.style.display = 'block';
+      } else if (p.kasir && p.kasir.indexOf('Estimasi') !== -1) {
+        elCatatan.textContent =
+          'Catatan: Rincian produk pada nota ini merupakan hasil estimasi pencocokan total POS.';
+        elCatatan.style.display = 'block';
+      }
+
+      if (!items.length) {
+        elItems.innerHTML = '<tr><td colspan="8" class="muted">Tidak ada rincian barang.</td></tr>';
+      } else {
+        elItems.innerHTML = items.map(function (it) {
+          return '<tr>' +
+            '<td><strong>' + escapeHtml(it.kode) + '</strong></td>' +
+            '<td>' + escapeHtml(it.barang) + '</td>' +
+            '<td>' + escapeHtml(it.tenan) + '</td>' +
+            '<td class="num">' + escapeHtml(it.qty) + '</td>' +
+            '<td class="num">' + formatRupiah(it.harga_jual) + '</td>' +
+            '<td class="num">' + formatRupiah(it.subtotal) + '</td>' +
+            '<td class="num">' + formatRupiah(it.komisi) + '</td>' +
+            '<td class="num"><strong>' + formatRupiah(it.hutang) + '</strong></td>' +
+            '</tr>';
+        }).join('');
+      }
+
+      elFoot.innerHTML =
+        '<tr>' +
+        '<th colspan="5" style="text-align:right">Total</th>' +
+        '<th class="num">Rp ' + formatRupiah(p.total_penjualan) + '</th>' +
+        '<th class="num">Rp ' + formatRupiah(p.total_komisi) + '</th>' +
+        '<th class="num">Rp ' + formatRupiah(p.total_hutang) + '</th>' +
+        '</tr>';
+
+      if (p.struk_url) {
+        elStruk.href = p.struk_url;
+        elStruk.style.display = 'inline-block';
+      }
+    })
+    .catch(function () {
+      elMeta.textContent = 'Terjadi kesalahan saat mengambil detail nota.';
+      elItems.innerHTML = '<tr><td colspan="8" class="muted">Gagal memuat rincian.</td></tr>';
+    });
+}
+
+function tutupDetailPenjualan() {
+  document.getElementById('modal-detail-penjualan').style.display = 'none';
+}
+
+document.getElementById('modal-detail-penjualan').addEventListener('click', function (e) {
+  if (e.target === this) tutupDetailPenjualan();
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') tutupDetailPenjualan();
+});
+</script>
 
 {% endblock %}

@@ -1,17 +1,32 @@
 {% extends "base.html" %}
-{% block title %}Detail Settlement{% endblock %}
+{% block title %}Detail Settlement — {{ s.tenan }}{% endblock %}
 {% block content %}
 
-<div class="card">
-  <div class="row" style="justify-content:space-between;align-items:start">
+<div class="only-print print-kop">
+  <div style="font-size:18px;font-weight:700">LAPORAN SETTLEMENT KONSINYASI</div>
+  <div style="font-size:12px;color:#4b5563">Dicetak pada: {{ dicetak_pada }}</div>
+</div>
+
+<div class="card print-card">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
     <div>
-      <h2>Settlement — {{ s.tenan }}</h2>
+      <h2 style="margin-bottom:4px">Settlement — {{ s.tenan }} ({{ s.kode_prefix }})</h2>
       <div class="muted">
-        Periode {{ s.periode_awal }} s/d {{ s.periode_akhir }}
-        · Jatuh tempo {{ s.tanggal_jatuh_tempo }}
+        Periode penjualan: <strong>{{ s.periode_awal }} s/d {{ s.periode_akhir }}</strong>
+        · Tanggal pembayaran: <strong>{{ s.tanggal_jatuh_tempo }}</strong>
+      </div>
+      <div class="muted" style="margin-top:4px">
+        Rekening Tenan:
+        <strong>
+          {% if s.nama_bank or s.rekening %}{{ s.nama_bank or '' }} {{ s.rekening or '' }}{% else %}Belum diisi{% endif %}
+        </strong>
+        {% if s.kontak %} · Kontak: {{ s.kontak }}{% endif %}
       </div>
     </div>
-    <div><span class="badge {{ s.status }}">{{ s.status }}</span></div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span class="badge {{ s.status }}">{{ s.status }}</span>
+      <button type="button" class="no-print" onclick="window.print()">Cetak / Simpan PDF</button>
+    </div>
   </div>
 
   <div class="grid grid-3" style="margin-top:14px">
@@ -19,18 +34,18 @@
     <div class="stat"><div class="label">Komisi / Margin</div><div class="value">Rp {{ s.total_komisi | rupiah }}</div></div>
     <div class="stat"><div class="label">Koreksi</div><div class="value">Rp {{ s.total_koreksi | rupiah }}</div></div>
   </div>
-  <div class="stat" style="margin-top:12px">
+  <div class="stat" style="margin-top:12px;padding-top:10px;border-top:1px dashed #d1d5db">
     <div class="label">Total dibayar ke Tenan</div>
     <div class="value">Rp {{ s.total_bayar | rupiah }}</div>
   </div>
 </div>
 
-<div class="card">
-  <h3>Drill-down per barang</h3>
+<div class="card print-card">
+  <h3>Rincian Penjualan per Barang</h3>
   {% if items %}
   <table>
     <thead>
-      <tr><th>Kode</th><th>Barang</th><th class="num">Qty</th><th class="num">Penjualan</th><th class="num">Komisi/Margin</th><th class="num">Koreksi</th><th class="num">Netto</th></tr>
+      <tr><th>Kode</th><th>Barang</th><th class="num">Qty</th><th class="num">Penjualan</th><th class="num">Komisi/Margin</th><th class="num">Koreksi</th><th class="num">Netto (Hak Tenan)</th></tr>
     </thead>
     <tbody>
       {% for r in items %}
@@ -44,12 +59,33 @@
       </tr>
       {% endfor %}
     </tbody>
+    <tfoot>
+      <tr>
+        <th colspan="2" style="text-align:right">Total</th>
+        <th class="num">{{ total_qty }}</th>
+        <th class="num">Rp {{ s.total_penjualan | rupiah }}</th>
+        <th class="num">Rp {{ s.total_komisi | rupiah }}</th>
+        <th class="num">Rp {{ s.total_koreksi | rupiah }}</th>
+        <th class="num">Rp {{ s.total_bayar | rupiah }}</th>
+      </tr>
+    </tfoot>
   </table>
   {% else %}<div class="empty">Tidak ada item.</div>{% endif %}
+
+  <div class="only-print print-ttd">
+    <div>
+      <div>Disiapkan oleh,</div>
+      <div class="ttd-garis">Admin / Kasir</div>
+    </div>
+    <div>
+      <div>Diterima oleh,</div>
+      <div class="ttd-garis">{{ s.tenan }}</div>
+    </div>
+  </div>
 </div>
 
-<div class="card">
-  <h3>Update Status</h3>
+<div class="card no-print">
+  <h3>Update Status &amp; Aksi</h3>
   <div class="actions">
     {% if s.status == 'DRAFT' %}
     <form method="post" action="{{ url_for('settlement_status', sid=s.id) }}">
@@ -64,6 +100,7 @@
     {% else %}
     <div class="muted">Settlement sudah selesai dibayar.</div>
     {% endif %}
+    <button type="button" class="secondary" onclick="window.print()">Cetak / Simpan PDF</button>
     <a class="button secondary" href="{{ url_for('settlement') }}">Kembali</a>
   </div>
 </div>

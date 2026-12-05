@@ -212,12 +212,14 @@ def _tanggal_aman(nilai, fallback: str) -> str:
 def filter_waktu_penjualan(args) -> tuple[str, str, str]:
     """Ambil rentang tanggal untuk analitik Penjualan."""
     hari_ini = date.today()
-    awal = (hari_ini - timedelta(days=6)).isoformat()
+    awal = (hari_ini - timedelta(days=29)).isoformat()
     akhir = hari_ini.isoformat()
-    periode = args.get("periode") or "7_hari"
+    periode = args.get("periode") or "30_hari"
 
     if periode == "hari_ini":
         awal = akhir = hari_ini.isoformat()
+    elif periode == "7_hari":
+        awal = (hari_ini - timedelta(days=6)).isoformat()
     elif periode == "30_hari":
         awal = (hari_ini - timedelta(days=29)).isoformat()
     elif periode == "custom":
@@ -229,8 +231,8 @@ def filter_waktu_penjualan(args) -> tuple[str, str, str]:
             akhir = hari_ini.isoformat()
         if (date.fromisoformat(akhir) - date.fromisoformat(awal)).days > 365:
             awal = (date.fromisoformat(akhir) - timedelta(days=365)).isoformat()
-    elif periode != "7_hari":
-        periode = "7_hari"
+    else:
+        periode = "30_hari"
     return awal, akhir, periode
 
 
@@ -260,6 +262,7 @@ def ringkasan_penjualan(db, awal: str, akhir: str) -> dict:
            JOIN barang_titipan b ON b.id = pi.barang_id
            JOIN tenan t ON t.id = b.tenan_id
            WHERE p.tanggal BETWEEN ? AND ?
+             AND b.kode <> 'SBK-000'
            GROUP BY b.id, b.kode, b.nama, t.nama
            ORDER BY qty_terjual DESC, penjualan DESC
            LIMIT 10""",
@@ -295,8 +298,36 @@ def ringkasan_penjualan(db, awal: str, akhir: str) -> dict:
     ).fetchall()
     peta_jam = {r["jam"]: r["penjualan"] for r in per_jam if r["jam"]}
     grafik_jam = [
-        {"jam": f"{jam:02d}", "penjualan": int(peta_jam.get(f"{jam:02d}", 0) or 0)}
-        for jam in range(24)
+        {
+            "jam": f"{jam:02d}",
+            "penjualan": int(peta_jam.get("00" if jam == 24 else f"{jam:02d}", 0) or 0),
+        }
+        for jam in range(7, 25)
+    ]
+
+    nama_hari_list = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
+    penjualan_per_weekday = [0] * 7
+    nota_per_weekday = [0] * 7
+    for r in per_hari:
+        wd = date.fromisoformat(r["tanggal"]).weekday()
+        penjualan_per_weekday[wd] += int(r["penjualan"] or 0)
+    nota_per_tgl = db.execute(
+        """SELECT tanggal, COUNT(*) AS n
+           FROM penjualan
+           WHERE tanggal BETWEEN ? AND ?
+           GROUP BY tanggal""",
+        (awal, akhir),
+    ).fetchall()
+    for r in nota_per_tgl:
+        wd = date.fromisoformat(r["tanggal"]).weekday()
+        nota_per_weekday[wd] += int(r["n"] or 0)
+    grafik_nama_hari = [
+        {
+            "hari": nama_hari_list[i],
+            "penjualan": penjualan_per_weekday[i],
+            "nota": nota_per_weekday[i],
+        }
+        for i in range(7)
     ]
 
     return {
@@ -307,8 +338,10 @@ def ringkasan_penjualan(db, awal: str, akhir: str) -> dict:
         "terlaris": terlaris,
         "grafik_jam": grafik_jam,
         "grafik_hari": grafik_hari,
+        "grafik_nama_hari": grafik_nama_hari,
         "maks_jam": max([r["penjualan"] for r in grafik_jam] + [1]),
         "maks_hari": max([r["penjualan"] for r in grafik_hari] + [1]),
+        "maks_nama_hari": max([r["penjualan"] for r in grafik_nama_hari] + [1]),
     }
 
 
@@ -1097,10 +1130,22 @@ def tanggal_jatuh_tempo(ks, periode_akhir: str) -> str:
     return date(tahun, bulan, hari).isoformat()
 
 
-def buat_settlement(db, tenan_id, awal, akhir):
+def pastikan_kesepakatan_tenan(db, tenan_id: str):
+    """Pastikan Tenan punya jadwal settlement aktif (default: mingguan Jumat–Kamis, bayar Jumat)."""
     ks = kesepakatan_aktif(db, tenan_id)
-    if not ks:
-        raise ValueError("Tenan belum punya Kesepakatan aktif")
+    if ks:
+        return ks
+    db.execute(
+        """INSERT INTO kesepakatan_tenan
+           (id, tenan_id, periode_settlement, cutoff, jatuh_tempo)
+           VALUES (?, ?, 'mingguan', 'kamis', 'jumat')""",
+        (uid(), tenan_id),
+    )
+    return kesepakatan_aktif(db, tenan_id)
+
+
+def buat_settlement(db, tenan_id, awal, akhir):
+    ks = pastikan_kesepakatan_tenan(db, tenan_id)
 
     penjualan = db.execute(
         """SELECT pi.barang_id,
@@ -1482,16 +1527,18 @@ def tenan():
                 or prefix_dari_nama(nama)
             if not nama or not kode:
                 raise ValueError("Nama Tenan wajib diisi")
+            tid_baru = uid()
             db.execute(
                 """INSERT INTO tenan
                    (id, kode_prefix, nama, kontak, nama_bank, rekening)
                    VALUES (?, ?, ?, ?, ?, ?)""",
                 (
-                    uid(), kode, nama, request.form.get("kontak", ""),
+                    tid_baru, kode, nama, request.form.get("kontak", ""),
                     request.form.get("nama_bank", "").strip(),
                     request.form.get("rekening", "").strip(),
                 ),
             )
+            pastikan_kesepakatan_tenan(db, tid_baru)
             db.commit()
             flash("Tenan berhasil ditambahkan", "ok")
         except (sqlite3.IntegrityError, ValueError) as exc:
@@ -1766,15 +1813,40 @@ def barang_edit(bid):
         flash("Barang tidak ditemukan.", "err")
         return redirect(url_for("barang"))
 
+    sudah_settlement = (
+        db.execute(
+            "SELECT 1 FROM settlement_item WHERE barang_id = ? LIMIT 1", (bid,)
+        ).fetchone()
+        is not None
+    )
+
     if request.method == "POST":
         try:
+            tenan_id_baru = (request.form.get("tenan_id") or "").strip() or row["tenan_id"]
+            kode_baru = request.form["kode"].strip().upper()
+            pindah_tenan = tenan_id_baru != row["tenan_id"]
+
+            if pindah_tenan:
+                if sudah_settlement:
+                    raise ValueError(
+                        "Barang sudah masuk Settlement sehingga tidak bisa dipindahkan ke Tenan lain."
+                    )
+                target = db.execute(
+                    "SELECT * FROM tenan WHERE id = ?", (tenan_id_baru,)
+                ).fetchone()
+                if not target:
+                    raise ValueError("Tenan tujuan tidak ditemukan.")
+                if kode_baru == row["kode"]:
+                    kode_baru = kode_barang_berikutnya(db, tenan_id_baru)
+
             db.execute(
                 """UPDATE barang_titipan
-                      SET kode = ?, nama = ?, harga_acuan_tenan = ?, harga_jual = ?,
-                          expired = ?, aktif = ?
+                      SET tenan_id = ?, kode = ?, nama = ?, harga_acuan_tenan = ?,
+                          harga_jual = ?, expired = ?, aktif = ?
                     WHERE id = ?""",
                 (
-                    request.form["kode"].strip().upper(),
+                    tenan_id_baru,
+                    kode_baru,
                     request.form["nama"].strip(),
                     int(request.form.get("harga_acuan") or 0),
                     int(request.form.get("harga_jual") or 0),
@@ -1783,6 +1855,38 @@ def barang_edit(bid):
                     bid,
                 ),
             )
+            if pindah_tenan:
+                db.execute(
+                    "UPDATE stok_titipan SET tenan_id = ? WHERE barang_id = ?",
+                    (tenan_id_baru, bid),
+                )
+                db.execute(
+                    "UPDATE mutasi_titipan SET tenan_id = ? WHERE barang_id = ?",
+                    (tenan_id_baru, bid),
+                )
+                # Pindahkan nota penerimaan yang hanya berisi barang ini (jika nomor tidak bentrok).
+                penerimaan_ids = db.execute(
+                    """SELECT p.id, p.nomor
+                       FROM penerimaan p
+                       JOIN penerimaan_item pi ON pi.penerimaan_id = p.id
+                       WHERE pi.barang_id = ?
+                       GROUP BY p.id
+                       HAVING COUNT(*) = (
+                         SELECT COUNT(*) FROM penerimaan_item pi2 WHERE pi2.penerimaan_id = p.id
+                       )""",
+                    (bid,),
+                ).fetchall()
+                for pr in penerimaan_ids:
+                    bentrok = db.execute(
+                        "SELECT 1 FROM penerimaan WHERE tenan_id = ? AND nomor = ? AND id <> ?",
+                        (tenan_id_baru, pr["nomor"], pr["id"]),
+                    ).fetchone()
+                    if not bentrok:
+                        db.execute(
+                            "UPDATE penerimaan SET tenan_id = ? WHERE id = ?",
+                            (tenan_id_baru, pr["id"]),
+                        )
+
             set_kesepakatan_barang(
                 db, bid,
                 request.form.get("model", "B"),
@@ -1790,7 +1894,12 @@ def barang_edit(bid):
                 request.form.get("nilai_komisi", 0),
             )
             db.commit()
-            flash("Barang berhasil diperbarui.", "ok")
+            pesan = (
+                f"Barang dipindahkan ke Tenan baru dengan kode {kode_baru}."
+                if pindah_tenan
+                else "Barang berhasil diperbarui."
+            )
+            flash(pesan, "ok")
             tujuan = request.form.get("kembali") or request.args.get("kembali")
             return redirect(url_for("tenan" if tujuan == "tenan" else "barang"))
         except (sqlite3.IntegrityError, ValueError) as exc:
@@ -1800,9 +1909,18 @@ def barang_edit(bid):
     tenan = db.execute(
         "SELECT nama FROM tenan WHERE id = ?", (row["tenan_id"],)
     ).fetchone()
+    tenans = db.execute(
+        "SELECT id, kode_prefix, nama FROM tenan WHERE aktif = 1 OR id = ? ORDER BY nama",
+        (row["tenan_id"],),
+    ).fetchall()
     aturan = kesepakatan_barang_aktif(db, bid)
     return render_template(
-        "barang_edit.html", r=row, tenan=tenan["nama"], aturan=aturan,
+        "barang_edit.html",
+        r=row,
+        tenan=tenan["nama"],
+        tenans=tenans,
+        sudah_settlement=sudah_settlement,
+        aturan=aturan,
         kembali=request.args.get("kembali", ""),
     )
 
@@ -1934,6 +2052,55 @@ def penjualan():
         filter_awal=awal, filter_akhir=akhir, periode=periode,
         periode_opsi=PERIODE_PENJUALAN,
     )
+
+
+@app.route("/penjualan/<pid>/detail")
+@permission_required("penjualan.view")
+def penjualan_detail(pid):
+    """Detail item satu transaksi penjualan untuk popup di Riwayat Penjualan."""
+    db = get_db()
+    p = db.execute(
+        """SELECT p.*,
+                  strftime('%H:%M:%S', p.created_at, 'localtime') AS jam_lokal
+           FROM penjualan p
+           WHERE p.id = ?""",
+        (pid,),
+    ).fetchone()
+    if not p:
+        return jsonify({"ok": False, "error": "Transaksi tidak ditemukan."}), 404
+
+    items = db.execute(
+        """SELECT pi.qty, pi.harga_jual_saat_jual AS harga_jual,
+                  pi.subtotal_penjualan AS subtotal,
+                  pi.subtotal_komisi AS komisi,
+                  pi.subtotal_hutang AS hutang,
+                  b.kode, b.nama AS barang, t.nama AS tenan
+           FROM penjualan_item pi
+           JOIN barang_titipan b ON b.id = pi.barang_id
+           JOIN tenan t ON t.id = b.tenan_id
+           WHERE pi.penjualan_id = ?
+           ORDER BY b.kode, b.nama""",
+        (pid,),
+    ).fetchall()
+    return jsonify({
+        "ok": True,
+        "penjualan": {
+            "id": p["id"],
+            "nomor": p["nomor"],
+            "tanggal": p["tanggal"],
+            "jam": p["jam_lokal"] or "-",
+            "kasir": p["kasir"] or "-",
+            "metode_bayar": p["metode_bayar"],
+            "total_penjualan": int(p["total_penjualan"] or 0),
+            "total_komisi": int(p["total_komisi"] or 0),
+            "total_hutang": int((p["total_penjualan"] or 0) - (p["total_komisi"] or 0)),
+            "diskon": int(p["diskon"] or 0),
+            "charge": int(p["charge"] or 0),
+            "total_akhir": int(p["total_akhir"] or 0),
+            "struk_url": url_for("struk", sid=p["id"]) if can("kasir.use") else None,
+        },
+        "items": [dict(r) for r in items],
+    })
 
 
 @app.route("/kasir", methods=["GET", "POST"])
@@ -2070,11 +2237,51 @@ def settlement():
         if not can("settlement.edit"):
             flash("Anda tidak memiliki kewenangan untuk mengubah settlement.", "err")
             return redirect(url_for("settlement"))
+        tenan_id = request.form.get("tenan_id", "")
+        awal_str = request.form["periode_awal"]
+        akhir_str = request.form["periode_akhir"]
         try:
-            sid = buat_settlement(
-                db, request.form["tenan_id"],
-                request.form["periode_awal"], request.form["periode_akhir"],
-            )
+            if tenan_id == "__SEMUA__":
+                semua = db.execute(
+                    "SELECT id, nama FROM tenan WHERE aktif = 1 ORDER BY nama"
+                ).fetchall()
+                dibuat = []
+                dilewati_ada = 0
+                dilewati_kosong = 0
+                for t in semua:
+                    sudah = db.execute(
+                        """SELECT 1 FROM settlement
+                           WHERE tenan_id = ? AND periode_awal = ? AND periode_akhir = ?""",
+                        (t["id"], awal_str, akhir_str),
+                    ).fetchone()
+                    if sudah:
+                        dilewati_ada += 1
+                        continue
+                    try:
+                        buat_settlement(db, t["id"], awal_str, akhir_str)
+                        dibuat.append(t["nama"])
+                    except ValueError:
+                        dilewati_kosong += 1
+                db.commit()
+                if dibuat:
+                    catatan = []
+                    if dilewati_ada:
+                        catatan.append(f"{dilewati_ada} sudah ada")
+                    if dilewati_kosong:
+                        catatan.append(f"{dilewati_kosong} tanpa penjualan")
+                    ekor = f" ({', '.join(catatan)})" if catatan else ""
+                    flash(
+                        f"Berhasil membuat {len(dibuat)} settlement: {', '.join(dibuat)}{ekor}.",
+                        "ok",
+                    )
+                else:
+                    flash(
+                        "Tidak ada settlement baru yang dibuat (sudah direkap atau belum ada penjualan pada periode ini).",
+                        "err",
+                    )
+                return redirect(url_for("settlement"))
+
+            sid = buat_settlement(db, tenan_id, awal_str, akhir_str)
             db.commit()
             flash("Settlement dibuat", "ok")
             return redirect(url_for("settlement_detail", sid=sid))
@@ -2084,18 +2291,22 @@ def settlement():
             return redirect(url_for("settlement"))
 
     rows = db.execute(
-        """SELECT s.*, t.nama AS tenan, k.periode_settlement
+        """SELECT s.*, t.nama AS tenan, t.nama_bank, t.rekening, k.periode_settlement
            FROM settlement s
            JOIN tenan t ON t.id = s.tenan_id
            LEFT JOIN kesepakatan_tenan k
              ON k.tenan_id = s.tenan_id AND k.aktif = 1
-           ORDER BY s.periode_akhir DESC"""
+           ORDER BY s.periode_akhir DESC, t.nama"""
     ).fetchall()
     tenans = db.execute("SELECT * FROM tenan WHERE aktif = 1 ORDER BY nama").fetchall()
-    awal = date.today() - timedelta(days=date.today().weekday())
+    # Default siklus mingguan: Jumat s.d. Kamis (terakhir yang selesai), dibayar hari Jumat.
+    hari_ini = date.today()
+    selisih_kamis = (hari_ini.weekday() - 3) % 7
+    akhir_default = hari_ini - timedelta(days=selisih_kamis)
+    awal_default = akhir_default - timedelta(days=6)
     return render_template(
         "settlement.html", rows=rows, tenans=tenans,
-        default_awal=awal.isoformat(), default_akhir=today(),
+        default_awal=awal_default.isoformat(), default_akhir=akhir_default.isoformat(),
     )
 
 
@@ -2104,7 +2315,8 @@ def settlement():
 def settlement_detail(sid):
     db = get_db()
     head = db.execute(
-        """SELECT s.*, t.nama AS tenan
+        """SELECT s.*, t.nama AS tenan, t.kode_prefix, t.kontak,
+                  t.nama_bank, t.rekening
            FROM settlement s JOIN tenan t ON t.id = s.tenan_id
            WHERE s.id = ?""",
         (sid,),
@@ -2119,7 +2331,11 @@ def settlement_detail(sid):
            WHERE si.settlement_id = ? ORDER BY b.kode""",
         (sid,),
     ).fetchall()
-    return render_template("settlement_detail.html", s=head, items=items)
+    total_qty = sum(int(r["qty_terjual"] or 0) for r in items)
+    return render_template(
+        "settlement_detail.html", s=head, items=items, total_qty=total_qty,
+        dicetak_pada=datetime.now().strftime("%Y-%m-%d %H:%M"),
+    )
 
 
 @app.route("/settlement/<sid>/status", methods=["POST"])

@@ -509,7 +509,8 @@ assert res.status_code == 200
 assert b"Filter Waktu Penjualan" in res.data
 assert b"Barang Paling Banyak Terjual" in res.data
 assert b"Grafik Penjualan per Jam" in res.data
-assert b"Grafik Penjualan per Hari" in res.data
+assert b"Penjualan berdasarkan Hari" in res.data
+assert b"Grafik Penjualan per Tanggal" in res.data
 assert b"Subtotal penjualan" in res.data
 assert b"JUAL-SMOKE-001" in res.data
 assert b"Catat Penjualan" not in res.data
@@ -540,7 +541,9 @@ with app.app_context():
     assert ring["total_penjualan"] == subtotal
     assert sum(r["penjualan"] for r in ring["grafik_jam"]) == subtotal
     assert sum(r["penjualan"] for r in ring["grafik_hari"]) == subtotal
-    assert len(ring["grafik_jam"]) == 24
+    assert sum(r["penjualan"] for r in ring["grafik_nama_hari"]) == subtotal
+    assert len(ring["grafik_jam"]) == 18
+    assert len(ring["grafik_nama_hari"]) == 7
     assert len(ring["grafik_hari"]) == 1
     assert ring["terlaris"]
     assert sum(r["qty_terjual"] for r in ring["terlaris"]) == ring["total_qty"]

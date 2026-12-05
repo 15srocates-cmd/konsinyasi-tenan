@@ -206,7 +206,11 @@ tr.habis, .produk.habis { opacity: .5; }
 .grafik-analitik .grafik-hari { flex: 0 0 48px; }
 .grafik-analitik .grafik-batang { width: 16px; }
 .grafik-analitik .grafik-label { white-space: nowrap; }
-.grafik-jam .grafik-hari { flex-basis: 36px; }
+.grafik-jam .grafik-hari { flex-basis: 44px; }
+.grafik-jam-utuh { gap: 4px; width: 100%; }
+.grafik-jam-utuh .grafik-hari { flex: 1 1 0; min-width: 0; }
+.grafik-jam-utuh .grafik-batang { width: 65%; max-width: 24px; }
+.grafik-jam-utuh .grafik-label { font-size: 10px; white-space: nowrap; }
 .grafik-harian .grafik-hari { flex-basis: 64px; }
 .grafik-harian .grafik-nilai { font-size: 10px; }
 @media (max-width: 720px) {
@@ -231,8 +235,36 @@ tr.habis, .produk.habis { opacity: .5; }
   .kasir-layout { grid-template-columns: 1fr; }
   .kasir-bayar { grid-column: auto; }
 }
+.only-print { display: none; }
+.print-kop {
+  border-bottom: 2px solid #1f2937;
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+}
+.print-ttd {
+  margin-top: 36px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+  text-align: center;
+  font-size: 13px;
+}
+.ttd-garis {
+  margin-top: 56px;
+  border-top: 1px solid #374151;
+  padding-top: 6px;
+  font-weight: 600;
+}
 @media print {
-  body { background: #fff; }
-  .aksi { display: none; }
-  .struk { border: 0; box-shadow: none; margin: 0; }
+  body { background: #fff; color: #000; }
+  header, .flash, .aksi, .no-print { display: none !important; }
+  .only-print { display: block !important; }
+  .print-ttd.only-print { display: grid !important; }
+  main { max-width: 100%; margin: 0; padding: 0; }
+  .card.print-card {
+    border: 1px solid #d1d5db;
+    box-shadow: none;
+    page-break-inside: avoid;
+  }
+  .stat .value { color: #000; font-size: 18px; }
 }

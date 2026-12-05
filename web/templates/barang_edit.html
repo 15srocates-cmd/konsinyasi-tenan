@@ -4,11 +4,29 @@
 
 <div class="card" style="max-width:640px">
   <h2>Edit Barang Titipan</h2>
-  <div class="muted" style="margin-bottom:10px">
-    Tenan: <strong>{{ tenan }}</strong> — tidak bisa diubah agar data penjualan lama tetap konsisten.
-  </div>
   <form method="post">
     <input type="hidden" name="kembali" value="{{ kembali }}">
+    <div class="row" style="margin-bottom:8px">
+      <div>
+        <label>Tenan</label>
+        {% if sudah_settlement %}
+          <input value="{{ tenan }}" disabled>
+          <input type="hidden" name="tenan_id" value="{{ r.tenan_id }}">
+          <div class="muted" style="margin-top:4px">
+            Tenan terkunci karena barang ini sudah pernah masuk Settlement.
+          </div>
+        {% else %}
+          <select name="tenan_id">
+            {% for t in tenans %}
+            <option value="{{ t.id }}" {% if t.id == r.tenan_id %}selected{% endif %}>{{ t.kode_prefix }} — {{ t.nama }}</option>
+            {% endfor %}
+          </select>
+          <div class="muted" style="margin-top:4px">
+            Jika Tenan diubah (dan kode tidak diganti manual), kode barang otomatis menyesuaikan prefix Tenan baru serta stok &amp; mutasi ikut dipindahkan.
+          </div>
+        {% endif %}
+      </div>
+    </div>
     <div class="row">
       <div><label>Kode barang</label><input name="kode" value="{{ r.kode }}" required></div>
       <div><label>Nama barang</label><input name="nama" value="{{ r.nama }}" required></div>

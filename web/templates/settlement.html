@@ -9,14 +9,16 @@
       <div>
         <label>Tenan</label>
         <select name="tenan_id" required>
+          <option value="__SEMUA__">— Semua Tenan (rekap serentak) —</option>
           {% for t in tenans %}<option value="{{ t.id }}">{{ t.nama }} ({{ t.kode_prefix }})</option>{% endfor %}
         </select>
       </div>
-      <div><label>Periode awal</label><input name="periode_awal" type="date" value="{{ default_awal }}" required></div>
-      <div><label>Periode akhir</label><input name="periode_akhir" type="date" value="{{ default_akhir }}" required></div>
+      <div><label>Periode awal (Jumat)</label><input name="periode_awal" type="date" value="{{ default_awal }}" required></div>
+      <div><label>Periode akhir (Kamis)</label><input name="periode_akhir" type="date" value="{{ default_akhir }}" required></div>
     </div>
     <div class="muted">
-      Default periode mingguan (Senin–Minggu). Bisa diubah manual untuk Tenan bulanan.
+      Default periode mingguan: <strong>Jumat s.d. Kamis</strong>, dibayar setiap hari <strong>Jumat</strong>.
+      Pilih <strong>Semua Tenan</strong> untuk membuat rekap serentak bagi seluruh Tenan yang memiliki penjualan pada periode ini.
     </div>
     <button type="submit" style="margin-top:10px">Rekap Settlement</button>
   </form>
@@ -28,7 +30,7 @@
   <table>
     <thead>
       <tr>
-        <th>Tenan</th><th>Periode</th><th>Jatuh tempo</th>
+        <th>Tenan</th><th>Rekening</th><th>Periode</th><th>Bayar (Jumat)</th>
         <th class="num">Penjualan</th><th class="num">Komisi/Margin</th>
         <th class="num">Koreksi</th><th class="num">Dibayar</th><th>Status</th><th></th>
       </tr>
@@ -37,6 +39,7 @@
       {% for r in rows %}
       <tr>
         <td>{{ r.tenan }}</td>
+        <td>{% if r.nama_bank or r.rekening %}{{ r.nama_bank or '' }} {{ r.rekening or '' }}{% else %}-{% endif %}</td>
         <td>{{ r.periode_awal }} s/d {{ r.periode_akhir }}</td>
         <td>{{ r.tanggal_jatuh_tempo }}</td>
         <td class="num">{{ r.total_penjualan | rupiah }}</td>
@@ -44,7 +47,7 @@
         <td class="num">{{ r.total_koreksi | rupiah }}</td>
         <td class="num"><strong>{{ r.total_bayar | rupiah }}</strong></td>
         <td><span class="badge {{ r.status }}">{{ r.status }}</span></td>
-        <td><a class="button" href="{{ url_for('settlement_detail', sid=r.id) }}">Detail</a></td>
+        <td><a class="button small" href="{{ url_for('settlement_detail', sid=r.id) }}">Detail / Cetak</a></td>
       </tr>
       {% endfor %}
     </tbody>
