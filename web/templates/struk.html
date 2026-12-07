@@ -15,6 +15,7 @@
 
   <div><strong>{{ p.nomor }}</strong></div>
   <div class="muted">{{ p.tanggal }} · Kasir: {{ p.kasir or '-' }}</div>
+  {% if p.nama_pembeli %}<div class="muted">Pembeli: {{ p.nama_pembeli }}</div>{% endif %}
   <div class="muted">Metode: {{ p.metode_bayar|upper }}</div>
   <hr>
 

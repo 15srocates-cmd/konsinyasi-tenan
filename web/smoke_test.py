@@ -510,7 +510,7 @@ assert b"Filter Waktu Penjualan" in res.data
 assert b"Barang Paling Banyak Terjual" in res.data
 assert b"Grafik Penjualan per Jam" in res.data
 assert b"Penjualan berdasarkan Hari" in res.data
-assert b"Grafik Penjualan per Tanggal" in res.data
+assert b"Kalender Penjualan" in res.data
 assert b"Subtotal penjualan" in res.data
 assert b"JUAL-SMOKE-001" in res.data
 assert b"Catat Penjualan" not in res.data
@@ -564,6 +564,19 @@ res = client.get("/penjualan", query_string={
     "tanggal_akhir": "2000-01-02",
 })
 print("GET /penjualan preset hari ini ->", res.status_code)
+assert res.status_code == 200
+assert b"JUAL-SMOKE-001" in res.data
+
+res = client.get("/penjualan", query_string={
+    "periode": "bulan",
+    "bulan": today()[:7],
+})
+print("GET /penjualan preset per bulan ->", res.status_code)
+assert res.status_code == 200
+assert b"JUAL-SMOKE-001" in res.data
+
+res = client.get("/penjualan", query_string={"periode": "semua"})
+print("GET /penjualan preset semua waktu ->", res.status_code)
 assert res.status_code == 200
 assert b"JUAL-SMOKE-001" in res.data
 

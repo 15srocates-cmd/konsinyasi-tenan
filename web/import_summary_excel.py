@@ -73,12 +73,14 @@ def baca_summary(paths: list[str]) -> list[dict]:
             status = str(rec["Status"] or "").strip().lower()
             total = int(round(float(rec["Total"] or 0)))
             subtotal = int(round(float(rec["Subtotal"] or total)))
+            nama_pembeli = str(rec.get("Nama Pelanggan") or rec.get("Nama Tagihan/Reservasi") or "").strip()
             by_id[tid] = {
                 "id_transaksi": tid,
                 "tanggal": tanggal,
                 "waktu": waktu,
                 "pembayaran": pembayaran,
                 "status": status,
+                "nama_pembeli": nama_pembeli,
                 "subtotal": subtotal,
                 "total": total,
             }
@@ -195,6 +197,7 @@ def reset_dan_import(paths: list[str], db_path: str | None = None) -> None:
             uang_diterima=row["total"],
             diskon=0,
             charge=0,
+            nama_pembeli=row.get("nama_pembeli", ""),
         )
         created_utc = wib_ke_utc_str(row["tanggal"], row["waktu"])
         db.execute(

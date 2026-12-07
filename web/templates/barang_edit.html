@@ -9,22 +9,14 @@
     <div class="row" style="margin-bottom:8px">
       <div>
         <label>Tenan</label>
-        {% if sudah_settlement %}
-          <input value="{{ tenan }}" disabled>
-          <input type="hidden" name="tenan_id" value="{{ r.tenan_id }}">
-          <div class="muted" style="margin-top:4px">
-            Tenan terkunci karena barang ini sudah pernah masuk Settlement.
-          </div>
-        {% else %}
-          <select name="tenan_id">
-            {% for t in tenans %}
-            <option value="{{ t.id }}" {% if t.id == r.tenan_id %}selected{% endif %}>{{ t.kode_prefix }} — {{ t.nama }}</option>
-            {% endfor %}
-          </select>
-          <div class="muted" style="margin-top:4px">
-            Jika Tenan diubah (dan kode tidak diganti manual), kode barang otomatis menyesuaikan prefix Tenan baru serta stok &amp; mutasi ikut dipindahkan.
-          </div>
-        {% endif %}
+        <select name="tenan_id">
+          {% for t in tenans %}
+          <option value="{{ t.id }}" {% if t.id == r.tenan_id %}selected{% endif %}>{{ t.kode_prefix }} — {{ t.nama }}</option>
+          {% endfor %}
+        </select>
+        <div class="muted" style="margin-top:4px">
+          Jika Tenan diubah (dan kode tidak diganti manual), kode barang otomatis menyesuaikan prefix Tenan baru serta stok &amp; mutasi ikut dipindahkan.
+        </div>
       </div>
     </div>
     <div class="row">
@@ -32,28 +24,33 @@
       <div><label>Nama barang</label><input name="nama" value="{{ r.nama }}" required></div>
     </div>
     <div class="row" style="margin-top:8px">
-      <div><label>Harga acuan Tenan</label><input name="harga_acuan" type="number" min="0" value="{{ r.harga_acuan_tenan }}"></div>
+      <div>
+        <label>Harga acuan Tenan (Model A)</label>
+        <input name="harga_acuan" id="edit-acuan" type="number" min="0"
+               value="{{ '' if (aturan.model if aturan else 'B') == 'B' else r.harga_acuan_tenan }}"
+               placeholder="Khusus Model A">
+      </div>
       <div><label>Harga jual default</label><input name="harga_jual" type="number" min="0" value="{{ r.harga_jual }}"></div>
       <div><label>Expired (opsional)</label><input name="expired" type="date" value="{{ r.expired or '' }}"></div>
     </div>
     <div class="row" style="margin-top:8px">
       <div>
         <label>Model hutang</label>
-        <select name="model">
+        <select name="model" id="edit-model">
           <option value="B" {% if (aturan.model if aturan else 'B') == 'B' %}selected{% endif %}>B — bayar harga jual, dapat komisi</option>
           <option value="A" {% if (aturan.model if aturan else 'B') == 'A' %}selected{% endif %}>A — bayar harga acuan, margin toko</option>
         </select>
       </div>
       <div>
         <label>Bentuk komisi (Model B)</label>
-        <select name="tipe_komisi">
+        <select name="tipe_komisi" id="edit-tipe">
           <option value="persen" {% if (aturan.tipe_komisi if aturan else 'persen') == 'persen' %}selected{% endif %}>Persen dari harga jual</option>
           <option value="tetap" {% if (aturan.tipe_komisi if aturan else 'persen') == 'tetap' %}selected{% endif %}>Nominal tetap per pcs</option>
         </select>
       </div>
       <div>
         <label>Nilai komisi</label>
-        <input name="nilai_komisi" type="number" step="0.01" min="0"
+        <input name="nilai_komisi" id="edit-nilai" type="number" step="0.01" min="0"
                value="{{ aturan.nilai_komisi if aturan else 0 }}">
       </div>
     </div>
@@ -72,5 +69,32 @@
     </div>
   </form>
 </div>
+
+<script>
+(function () {
+  var model = document.getElementById('edit-model');
+  var acuan = document.getElementById('edit-acuan');
+  var tipe = document.getElementById('edit-tipe');
+  var nilai = document.getElementById('edit-nilai');
+  if (!model) return;
+  function sinkronModel() {
+    var isB = model.value === 'B';
+    if (tipe) tipe.disabled = !isB;
+    if (nilai) nilai.disabled = !isB;
+    if (acuan) {
+      acuan.disabled = isB;
+      if (isB) {
+        acuan.value = '';
+        acuan.placeholder = 'Khusus Model A';
+      } else {
+        if (!acuan.value) acuan.value = '0';
+        acuan.placeholder = '0';
+      }
+    }
+  }
+  model.addEventListener('change', sinkronModel);
+  sinkronModel();
+})();
+</script>
 
 {% endblock %}

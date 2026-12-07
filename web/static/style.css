@@ -213,6 +213,58 @@ tr.habis, .produk.habis { opacity: .5; }
 .grafik-jam-utuh .grafik-label { font-size: 10px; white-space: nowrap; }
 .grafik-harian .grafik-hari { flex-basis: 64px; }
 .grafik-harian .grafik-nilai { font-size: 10px; }
+
+/* Kalender Heatmap Penjualan Bulanan */
+.cal-head {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 12px; flex-wrap: wrap;
+}
+.cal-summary {
+  display: flex; flex-wrap: wrap; gap: 10px 20px;
+  font-size: 13px; margin: 10px 0 12px; padding: 10px 12px;
+  background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 8px;
+}
+.cal-grid {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px;
+}
+.cal-weekdays { margin-bottom: 6px; text-align: center; font-size: 12px; font-weight: 600; color: #6b7280; }
+.cal-weekdays .wknd { color: #0f766e; }
+.cal-cell {
+  display: flex; flex-direction: column; justify-content: space-between;
+  min-height: 70px; padding: 7px 8px; border-radius: 8px;
+  border: 1px solid #e5e7eb; text-decoration: none; color: #1f2937;
+  transition: transform .1s ease, box-shadow .1s ease;
+}
+a.cal-cell:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(15,118,110,.18); }
+.cal-cell.out { background: transparent; border-color: transparent; min-height: 0; }
+.cal-top { display: flex; justify-content: space-between; align-items: center; }
+.cal-day { font-size: 12px; font-weight: 700; }
+.cal-star { font-size: 13px; color: #fde047; }
+.cal-val { font-size: 13px; font-weight: 700; margin-top: 4px; }
+.cal-nota { font-size: 10px; opacity: .85; }
+.cal-cell.lv-0 { background: #f8fafc; color: #9ca3af; }
+.cal-cell.lv-1 { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+.cal-cell.lv-2 { background: #99f6e4; border-color: #5eead4; color: #115e59; }
+.cal-cell.lv-3 { background: #14b8a6; border-color: #0d9488; color: #fff; }
+.cal-cell.lv-4 { background: #0f766e; border-color: #115e59; color: #fff; }
+.cal-legend {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  margin-top: 12px; font-size: 12px; color: #4b5563;
+}
+.cal-swatch {
+  display: inline-block; width: 12px; height: 12px; border-radius: 3px;
+  margin-right: 5px; vertical-align: -2px; border: 1px solid #d1d5db;
+}
+.cal-swatch.lv-0 { background: #f8fafc; }
+.cal-swatch.lv-1 { background: #ecfdf5; border-color: #a7f3d0; }
+.cal-swatch.lv-2 { background: #99f6e4; border-color: #5eead4; }
+.cal-swatch.lv-3 { background: #14b8a6; border-color: #0d9488; }
+.cal-swatch.lv-4 { background: #0f766e; border-color: #115e59; }
+@media (max-width: 720px) {
+  .cal-cell { min-height: 54px; padding: 4px; }
+  .cal-val { font-size: 11px; }
+  .cal-nota { display: none; }
+}
 @media (max-width: 720px) {
   .grafik { gap: 4px; }
   .grafik-batang { width: 12px; }

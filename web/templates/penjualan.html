@@ -8,18 +8,32 @@
     <div class="row">
       <div>
         <label>Pilihan waktu</label>
-        <select name="periode">
+        <select name="periode" id="filter-periode">
           {% for nilai, label in periode_opsi %}
           <option value="{{ nilai }}" {% if nilai == periode %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
       </div>
-      <div><label>Dari</label><input name="tanggal_awal" type="date" value="{{ filter_awal }}"></div>
-      <div><label>Sampai</label><input name="tanggal_akhir" type="date" value="{{ filter_akhir }}"></div>
+      <div>
+        <label>Bulan (jika Per bulan)</label>
+        <input name="bulan" id="filter-bulan" type="month" value="{{ filter_bulan }}"
+               onchange="document.getElementById('filter-periode').value='bulan'">
+      </div>
+      <div>
+        <label>Dari</label>
+        <input name="tanggal_awal" type="date" value="{{ filter_awal }}"
+               onchange="document.getElementById('filter-periode').value='custom'">
+      </div>
+      <div>
+        <label>Sampai</label>
+        <input name="tanggal_akhir" type="date" value="{{ filter_akhir }}"
+               onchange="document.getElementById('filter-periode').value='custom'">
+      </div>
       <div><label>&nbsp;</label><button type="submit">Terapkan</button></div>
     </div>
   </form>
   <div class="muted" style="margin-top:8px">
+    Menampilkan rentang <strong>{{ filter_awal }}</strong> s.d. <strong>{{ filter_akhir }}</strong>.
     Semua angka pada halaman ini memakai <strong>subtotal penjualan</strong> (qty × harga jual),
     bukan total akhir nota yang sudah termasuk diskon/charge.
   </div>
@@ -102,22 +116,64 @@
 </div>
 
 <div class="card">
-  <h2>Grafik Penjualan per Tanggal</h2>
-  <div class="muted">Hari tanpa transaksi tetap tampil dengan nilai 0.</div>
-  <div class="grafik-scroll">
-    <div class="grafik grafik-analitik grafik-harian">
-      {% for r in ringkasan.grafik_hari %}
-      <div class="grafik-hari">
-        <div class="grafik-pasangan">
-          <div class="grafik-batang penjualan"
-               style="height: {{ (r.penjualan / ringkasan.maks_hari * 100) | round | int }}%"
-               title="{{ r.tanggal }} — Rp {{ r.penjualan | rupiah }}"></div>
-        </div>
-        <div class="grafik-label">{{ r.tanggal[5:] }}</div>
-        <div class="grafik-nilai">{{ r.penjualan | rupiah }}</div>
+  <div class="cal-head">
+    <div>
+      <h2 style="margin-bottom:2px">Kalender Penjualan — {{ kalender.nama_bulan }}</h2>
+      <div class="muted">
+        Makin pekat warnanya, makin tinggi penjualan hari tersebut. Klik tanggal untuk melihat daftar transaksinya.
       </div>
-      {% endfor %}
     </div>
+    <div class="actions">
+      <a class="button secondary small" href="{{ url_for('penjualan', periode='bulan', bulan=kalender.bulan_prev) }}">&larr; {{ kalender.bulan_prev }}</a>
+      <a class="button secondary small" href="{{ url_for('penjualan', periode='bulan', bulan=kalender.bulan_next) }}">{{ kalender.bulan_next }} &rarr;</a>
+    </div>
+  </div>
+
+  <div class="cal-summary">
+    <div><span class="muted">Total {{ kalender.nama_bulan }}:</span> <strong>Rp {{ kalender.total_bulan | rupiah }}</strong> ({{ kalender.total_nota }} nota)</div>
+    <div><span class="muted">Rata-rata/hari aktif:</span> <strong>Rp {{ kalender.rata_harian | rupiah }}</strong> ({{ kalender.hari_aktif }} hari)</div>
+    {% if kalender.puncak %}
+    <div><span class="muted">Hari puncak:</span> <strong>{{ kalender.puncak.hari }}, {{ kalender.puncak.tanggal }} — Rp {{ kalender.puncak.penjualan | rupiah }}</strong> ({{ kalender.puncak.nota }} nota)</div>
+    {% endif %}
+  </div>
+
+  <div class="cal-grid cal-weekdays">
+    <div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div>
+    <div class="wknd">Jum</div><div class="wknd">Sab</div><div class="wknd">Min</div>
+  </div>
+  <div class="cal-grid">
+    {% for week in kalender.minggu %}
+      {% for cell in week %}
+        {% if not cell.dalam_bulan %}
+        <div class="cal-cell out"></div>
+        {% elif cell.penjualan > 0 %}
+        <a class="cal-cell lv-{{ cell.level }}"
+           href="{{ url_for('penjualan', periode='custom', tanggal_awal=cell.tanggal, tanggal_akhir=cell.tanggal) }}"
+           title="{{ cell.tanggal }} — Rp {{ cell.penjualan | rupiah }} ({{ cell.nota }} nota)">
+          <div class="cal-top">
+            <span class="cal-day">{{ cell.hari_num }}</span>
+            {% if cell.is_puncak %}<span class="cal-star" title="Penjualan tertinggi bulan ini">&#9733;</span>{% endif %}
+          </div>
+          <div class="cal-val">{{ cell.singkat }}</div>
+          <div class="cal-nota">{{ cell.nota }} nota</div>
+        </a>
+        {% else %}
+        <div class="cal-cell lv-0" title="{{ cell.tanggal }} — Belum ada transaksi">
+          <div class="cal-top"><span class="cal-day">{{ cell.hari_num }}</span></div>
+          <div class="cal-val">-</div>
+        </div>
+        {% endif %}
+      {% endfor %}
+    {% endfor %}
+  </div>
+
+  <div class="cal-legend">
+    <span class="muted">Skala:</span>
+    <span><i class="cal-swatch lv-0"></i>Kosong</span>
+    <span><i class="cal-swatch lv-1"></i>Rendah</span>
+    <span><i class="cal-swatch lv-2"></i>Sedang</span>
+    <span><i class="cal-swatch lv-3"></i>Tinggi</span>
+    <span><i class="cal-swatch lv-4"></i>Puncak &#9733;</span>
   </div>
 </div>
 
@@ -133,12 +189,13 @@
     tr.klik-nota .nota-link { color: #1f4e78; font-weight: 600; text-decoration: underline; }
   </style>
   <table>
-    <thead><tr><th>No. nota</th><th>Tanggal</th><th>Kasir</th><th>Metode</th><th class="num">Subtotal penjualan</th><th class="num">Komisi/Margin</th><th class="num">Hutang bersih</th></tr></thead>
+    <thead><tr><th>No. nota</th><th>Tanggal</th><th>Pembeli</th><th>Kasir</th><th>Metode</th><th class="num">Subtotal penjualan</th><th class="num">Komisi/Margin</th><th class="num">Hutang bersih</th></tr></thead>
     <tbody>
       {% for r in rows %}
       <tr class="klik-nota" onclick="bukaDetailPenjualan('{{ r.id }}')">
         <td><span class="nota-link">{{ r.nomor }}</span></td>
         <td>{{ r.tanggal }}</td>
+        <td>{{ r.nama_pembeli or '-' }}</td>
         <td>{{ r.kasir or '-' }}</td>
         <td>{{ r.metode_bayar }}</td>
         <td class="num">{{ r.total_penjualan | rupiah }}</td>
@@ -230,7 +287,8 @@ function bukaDetailPenjualan(pid) {
       var p = data.penjualan;
       elNomor.textContent = 'Nota ' + p.nomor;
       elMeta.textContent =
-        p.tanggal + ' ' + p.jam + ' · Metode: ' + p.metode_bayar + ' · Kasir: ' + p.kasir;
+        p.tanggal + ' ' + p.jam + ' · Pembeli: ' + (p.nama_pembeli || '-') +
+        ' · Metode: ' + p.metode_bayar + ' · Kasir: ' + p.kasir;
 
       var items = data.items || [];
       var hanyaRekap = items.length === 1 && items[0].kode === 'SBK-000';

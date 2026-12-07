@@ -147,12 +147,13 @@
   <h2>Penjualan terakhir</h2>
   {% if penjualan_terakhir %}
   <table>
-    <thead><tr><th>No. nota</th><th>Tanggal</th><th>Kasir</th><th class="num">Penjualan</th><th class="num">Komisi/Margin</th></tr></thead>
+    <thead><tr><th>No. nota</th><th>Tanggal</th><th>Pembeli</th><th>Kasir</th><th class="num">Penjualan</th><th class="num">Komisi/Margin</th></tr></thead>
     <tbody>
       {% for r in penjualan_terakhir %}
       <tr>
         <td><a href="{{ url_for('penjualan') }}">{{ r.nomor }}</a></td>
         <td>{{ r.tanggal }}</td>
+        <td>{{ r.nama_pembeli or '-' }}</td>
         <td>{{ r.kasir or '-' }}</td>
         <td class="num">{{ r.total_penjualan | rupiah }}</td>
         <td class="num">{{ r.total_komisi | rupiah }}</td>

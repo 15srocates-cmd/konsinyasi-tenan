@@ -198,6 +198,8 @@ PERIODE_PENJUALAN = (
     ("hari_ini", "Hari ini"),
     ("7_hari", "7 hari terakhir"),
     ("30_hari", "30 hari terakhir"),
+    ("bulan", "Per bulan"),
+    ("semua", "Semua waktu"),
     ("custom", "Rentang sendiri"),
 )
 
@@ -209,7 +211,19 @@ def _tanggal_aman(nilai, fallback: str) -> str:
         return fallback
 
 
-def filter_waktu_penjualan(args) -> tuple[str, str, str]:
+def _bulan_aman(nilai: str | None, fallback: str) -> str:
+    try:
+        bagian = (nilai or "").strip().split("-")
+        if len(bagian) == 2:
+            tahun, bulan = int(bagian[0]), int(bagian[1])
+            if 2000 <= tahun <= 2100 and 1 <= bulan <= 12:
+                return f"{tahun:04d}-{bulan:02d}"
+    except (TypeError, ValueError):
+        pass
+    return fallback
+
+
+def filter_waktu_penjualan(args, db=None) -> tuple[str, str, str]:
     """Ambil rentang tanggal untuk analitik Penjualan."""
     hari_ini = date.today()
     awal = (hari_ini - timedelta(days=29)).isoformat()
@@ -222,6 +236,20 @@ def filter_waktu_penjualan(args) -> tuple[str, str, str]:
         awal = (hari_ini - timedelta(days=6)).isoformat()
     elif periode == "30_hari":
         awal = (hari_ini - timedelta(days=29)).isoformat()
+    elif periode == "bulan":
+        bulan_str = _bulan_aman(args.get("bulan"), hari_ini.strftime("%Y-%m"))
+        tahun, bln = int(bulan_str[:4]), int(bulan_str[5:7])
+        hari_akhir = calendar.monthrange(tahun, bln)[1]
+        awal = date(tahun, bln, 1).isoformat()
+        akhir = date(tahun, bln, hari_akhir).isoformat()
+    elif periode == "semua":
+        if db is not None:
+            batas = db.execute(
+                "SELECT MIN(tanggal) AS t_awal, MAX(tanggal) AS t_akhir FROM penjualan"
+            ).fetchone()
+            if batas and batas["t_awal"] and batas["t_akhir"]:
+                awal = batas["t_awal"]
+                akhir = batas["t_akhir"]
     elif periode == "custom":
         awal = _tanggal_aman(args.get("tanggal_awal"), awal)
         akhir = _tanggal_aman(args.get("tanggal_akhir"), akhir)
@@ -234,6 +262,116 @@ def filter_waktu_penjualan(args) -> tuple[str, str, str]:
     else:
         periode = "30_hari"
     return awal, akhir, periode
+
+
+NAMA_BULAN_ID = [
+    "", "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+]
+NAMA_HARI_ID = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
+
+
+def _rupiah_singkat(nilai: int) -> str:
+    n = int(nilai or 0)
+    if n <= 0:
+        return ""
+    if n >= 1_000_000:
+        jt = n / 1_000_000
+        return f"{jt:.2f}".rstrip("0").rstrip(".").replace(".", ",") + " jt"
+    if n >= 1_000:
+        rb = round(n / 1_000)
+        return f"{rb} rb"
+    return str(n)
+
+
+def kalender_penjualan_bulanan(db, bulan_str: str) -> dict:
+    """Bangun data kalender heatmap (Senin–Minggu) untuk satu bulan YYYY-MM."""
+    tahun, bln = int(bulan_str[:4]), int(bulan_str[5:7])
+    hari_akhir = calendar.monthrange(tahun, bln)[1]
+    awal = date(tahun, bln, 1).isoformat()
+    akhir = date(tahun, bln, hari_akhir).isoformat()
+
+    rows = db.execute(
+        """SELECT p.tanggal,
+                  COALESCE(SUM(pi.qty * pi.harga_jual_saat_jual), 0) AS penjualan,
+                  COUNT(DISTINCT p.id) AS nota
+           FROM penjualan p
+           JOIN penjualan_item pi ON pi.penjualan_id = p.id
+           WHERE p.tanggal BETWEEN ? AND ?
+           GROUP BY p.tanggal""",
+        (awal, akhir),
+    ).fetchall()
+    peta = {
+        r["tanggal"]: {"penjualan": int(r["penjualan"] or 0), "nota": int(r["nota"] or 0)}
+        for r in rows
+    }
+
+    nilai_aktif = [v["penjualan"] for v in peta.values() if v["penjualan"] > 0]
+    total_bulan = sum(nilai_aktif)
+    total_nota = sum(v["nota"] for v in peta.values())
+    hari_aktif = len(nilai_aktif)
+    rata_harian = int(round(total_bulan / hari_aktif)) if hari_aktif else 0
+    maks_hari = max(nilai_aktif) if nilai_aktif else 0
+
+    puncak = None
+    if maks_hari > 0:
+        tgl_max = max(peta.keys(), key=lambda t: peta[t]["penjualan"])
+        wd_max = date.fromisoformat(tgl_max).weekday()
+        puncak = {
+            "tanggal": tgl_max,
+            "hari": NAMA_HARI_ID[wd_max],
+            "penjualan": peta[tgl_max]["penjualan"],
+            "nota": peta[tgl_max]["nota"],
+        }
+
+    cal = calendar.Calendar(firstweekday=0)
+    minggu_list = []
+    for week in cal.monthdatescalendar(tahun, bln):
+        baris = []
+        for d in week:
+            dalam_bulan = d.month == bln
+            iso = d.isoformat()
+            info = peta.get(iso, {"penjualan": 0, "nota": 0}) if dalam_bulan else {"penjualan": 0, "nota": 0}
+            penj = info["penjualan"]
+            nota = info["nota"]
+            if not dalam_bulan or penj <= 0:
+                level = 0
+            elif maks_hari > 0 and penj >= maks_hari * 0.85:
+                level = 4
+            elif rata_harian > 0 and penj > rata_harian:
+                level = 3
+            elif rata_harian > 0 and penj >= rata_harian * 0.55:
+                level = 2
+            else:
+                level = 1
+            baris.append({
+                "dalam_bulan": dalam_bulan,
+                "tanggal": iso,
+                "hari_num": d.day,
+                "penjualan": penj,
+                "nota": nota,
+                "singkat": _rupiah_singkat(penj),
+                "level": level,
+                "is_puncak": bool(dalam_bulan and maks_hari > 0 and penj == maks_hari),
+            })
+        minggu_list.append(baris)
+
+    prev_y, prev_m = (tahun - 1, 12) if bln == 1 else (tahun, bln - 1)
+    next_y, next_m = (tahun + 1, 1) if bln == 12 else (tahun, bln + 1)
+
+    return {
+        "bulan": bulan_str,
+        "nama_bulan": f"{NAMA_BULAN_ID[bln]} {tahun}",
+        "bulan_prev": f"{prev_y:04d}-{prev_m:02d}",
+        "bulan_next": f"{next_y:04d}-{next_m:02d}",
+        "minggu": minggu_list,
+        "total_bulan": total_bulan,
+        "total_nota": total_nota,
+        "hari_aktif": hari_aktif,
+        "rata_harian": rata_harian,
+        "maks_hari": maks_hari,
+        "puncak": puncak,
+    }
 
 
 def ringkasan_penjualan(db, awal: str, akhir: str) -> dict:
@@ -685,12 +823,13 @@ def init_db(reset: bool = False) -> None:
     with open(SCHEMA_PATH, encoding="utf-8") as fh:
         db.executescript(fh.read())
 
-    # Migrasi ringan: database lama belum punya kolom diskon/charge.
+    # Migrasi ringan: database lama belum punya kolom diskon/charge/nama_pembeli.
     kolom = {r["name"] for r in db.execute("PRAGMA table_info(penjualan)")}
     for nama, ddl in [
         ("diskon", "INTEGER NOT NULL DEFAULT 0"),
         ("charge", "INTEGER NOT NULL DEFAULT 0"),
         ("total_akhir", "INTEGER NOT NULL DEFAULT 0"),
+        ("nama_pembeli", "TEXT"),
     ]:
         if nama not in kolom:
             db.execute(f"ALTER TABLE penjualan ADD COLUMN {nama} {ddl}")
@@ -983,21 +1122,22 @@ def validasi_penerimaan(db, pid, aksi, validator_id, alasan=""):
 
 
 def catat_penjualan(db, nomor, tanggal, kasir, items, metode="tunai",
-                    uang_diterima=0, diskon=0, charge=0):
+                    uang_diterima=0, diskon=0, charge=0, nama_pembeli=""):
     if not items:
         raise ValueError("Minimal satu barang harus diisi")
     metode = metode if metode in ("tunai", "transfer", "qris") else "tunai"
     uang = int(uang_diterima or 0)
     diskon = int(diskon or 0)
     charge = int(charge or 0)
+    pembeli = (nama_pembeli or "").strip()
     if diskon < 0 or charge < 0:
         raise ValueError("Diskon dan biaya tambahan tidak boleh negatif")
     penjualan_id = uid()
     db.execute(
         """INSERT INTO penjualan
-           (id, nomor, tanggal, kasir, metode_bayar, uang_diterima, diskon, charge)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-        (penjualan_id, nomor, tanggal, kasir or "", metode, uang, diskon, charge),
+           (id, nomor, tanggal, kasir, nama_pembeli, metode_bayar, uang_diterima, diskon, charge)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (penjualan_id, nomor, tanggal, kasir or "", pembeli, metode, uang, diskon, charge),
     )
     total_jual = 0
     total_komisi = 0
@@ -1570,7 +1710,33 @@ def tenan():
              ON kb.barang_id = b.id AND kb.aktif = 1
            WHERE b.aktif = 1 ORDER BY t.nama, b.kode"""
     ).fetchall()
-    return render_template("tenan.html", rows=rows, barang=barang)
+    bisa_edit_barang = can("barang.edit")
+    barang_per_tenan: dict[str, list[dict]] = {}
+    for b in barang:
+        item = {
+            "kode": b["kode"],
+            "nama": b["nama"],
+            "harga_acuan": int(b["harga_acuan_tenan"] or 0),
+            "harga_jual": int(b["harga_jual"] or 0),
+            "stok": int(b["stok"] or 0),
+            "aturan_model": b["aturan_model"] or "",
+            "aturan_tipe": b["aturan_tipe"] or "",
+            "aturan_nilai": b["aturan_nilai"] if b["aturan_nilai"] is not None else 0,
+            "edit_url": (
+                url_for("barang_edit", bid=b["id"], kembali="tenan")
+                if bisa_edit_barang
+                else None
+            ),
+        }
+        barang_per_tenan.setdefault(b["tenan_id"], []).append(item)
+    for r in rows:
+        r["jumlah_barang"] = len(barang_per_tenan.get(r["id"], []))
+    return render_template(
+        "tenan.html",
+        rows=rows,
+        barang=barang,
+        barang_per_tenan_json=json.dumps(barang_per_tenan),
+    )
 
 
 @app.route("/tenan/<tid>/edit", methods=["POST"])
@@ -1764,16 +1930,17 @@ def barang():
         try:
             tenan_id = request.form["tenan_id"]
             kode = kode_barang_berikutnya(db, tenan_id)
+            model = request.form.get("model", "B")
+            harga_acuan = 0 if model == "B" else int(request.form.get("harga_acuan") or 0)
             db.execute(
                 """INSERT INTO barang_titipan
                    (id, tenan_id, kode, nama, harga_acuan_tenan, harga_jual, expired)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (bid, tenan_id, kode,
-                 request.form["nama"].strip(), int(request.form.get("harga_acuan") or 0),
+                 request.form["nama"].strip(), harga_acuan,
                  int(request.form.get("harga_jual") or 0),
                  request.form.get("expired") or None),
             )
-            model = request.form.get("model", "B")
             tipe = request.form.get("tipe_komisi", "persen")
             nilai = request.form.get("nilai_komisi", 0)
             set_kesepakatan_barang(db, bid, model, tipe, nilai)
@@ -1813,13 +1980,6 @@ def barang_edit(bid):
         flash("Barang tidak ditemukan.", "err")
         return redirect(url_for("barang"))
 
-    sudah_settlement = (
-        db.execute(
-            "SELECT 1 FROM settlement_item WHERE barang_id = ? LIMIT 1", (bid,)
-        ).fetchone()
-        is not None
-    )
-
     if request.method == "POST":
         try:
             tenan_id_baru = (request.form.get("tenan_id") or "").strip() or row["tenan_id"]
@@ -1827,10 +1987,6 @@ def barang_edit(bid):
             pindah_tenan = tenan_id_baru != row["tenan_id"]
 
             if pindah_tenan:
-                if sudah_settlement:
-                    raise ValueError(
-                        "Barang sudah masuk Settlement sehingga tidak bisa dipindahkan ke Tenan lain."
-                    )
                 target = db.execute(
                     "SELECT * FROM tenan WHERE id = ?", (tenan_id_baru,)
                 ).fetchone()
@@ -1839,6 +1995,10 @@ def barang_edit(bid):
                 if kode_baru == row["kode"]:
                     kode_baru = kode_barang_berikutnya(db, tenan_id_baru)
 
+            model_baru = request.form.get("model", "B")
+            harga_acuan_baru = (
+                0 if model_baru == "B" else int(request.form.get("harga_acuan") or 0)
+            )
             db.execute(
                 """UPDATE barang_titipan
                       SET tenan_id = ?, kode = ?, nama = ?, harga_acuan_tenan = ?,
@@ -1848,7 +2008,7 @@ def barang_edit(bid):
                     tenan_id_baru,
                     kode_baru,
                     request.form["nama"].strip(),
-                    int(request.form.get("harga_acuan") or 0),
+                    harga_acuan_baru,
                     int(request.form.get("harga_jual") or 0),
                     request.form.get("expired") or None,
                     1 if request.form.get("aktif") else 0,
@@ -1889,7 +2049,7 @@ def barang_edit(bid):
 
             set_kesepakatan_barang(
                 db, bid,
-                request.form.get("model", "B"),
+                model_baru,
                 request.form.get("tipe_komisi", "persen"),
                 request.form.get("nilai_komisi", 0),
             )
@@ -1919,7 +2079,6 @@ def barang_edit(bid):
         r=row,
         tenan=tenan["nama"],
         tenans=tenans,
-        sudah_settlement=sudah_settlement,
         aturan=aturan,
         kembali=request.args.get("kembali", ""),
     )
@@ -2031,6 +2190,7 @@ def penjualan():
                 items,
                 metode=request.form.get("metode_bayar", "tunai"),
                 uang_diterima=request.form.get("uang_diterima", 0),
+                nama_pembeli=request.form.get("nama_pembeli", ""),
             )
             db.commit()
             flash("Penjualan dicatat", "ok")
@@ -2039,7 +2199,21 @@ def penjualan():
             flash(f"Gagal: {exc}", "err")
         return redirect(url_for("penjualan"))
 
-    awal, akhir, periode = filter_waktu_penjualan(request.args)
+    awal, akhir, periode = filter_waktu_penjualan(request.args, db)
+    default_bulan = awal[:7] if periode == "bulan" else akhir[:7]
+    if not request.args.get("bulan") and periode != "bulan":
+        # Pilih bulan dengan transaksi terbanyak di rentang saat ini agar kalender langsung informatif.
+        bln_ramai = db.execute(
+            """SELECT substr(tanggal, 1, 7) AS bln, COUNT(*) AS n
+               FROM penjualan
+               WHERE tanggal BETWEEN ? AND ?
+               GROUP BY bln ORDER BY n DESC, bln DESC LIMIT 1""",
+            (awal, akhir),
+        ).fetchone()
+        if bln_ramai and bln_ramai["bln"]:
+            default_bulan = bln_ramai["bln"]
+    filter_bulan = _bulan_aman(request.args.get("bulan"), default_bulan)
+    kalender = kalender_penjualan_bulanan(db, filter_bulan)
     rows = db.execute(
         """SELECT * FROM penjualan
            WHERE tanggal BETWEEN ? AND ?
@@ -2049,8 +2223,9 @@ def penjualan():
     return render_template(
         "penjualan.html", rows=rows,
         ringkasan=ringkasan_penjualan(db, awal, akhir),
-        filter_awal=awal, filter_akhir=akhir, periode=periode,
-        periode_opsi=PERIODE_PENJUALAN,
+        kalender=kalender,
+        filter_awal=awal, filter_akhir=akhir, filter_bulan=filter_bulan,
+        periode=periode, periode_opsi=PERIODE_PENJUALAN,
     )
 
 
@@ -2090,6 +2265,7 @@ def penjualan_detail(pid):
             "tanggal": p["tanggal"],
             "jam": p["jam_lokal"] or "-",
             "kasir": p["kasir"] or "-",
+            "nama_pembeli": p["nama_pembeli"] or "-",
             "metode_bayar": p["metode_bayar"],
             "total_penjualan": int(p["total_penjualan"] or 0),
             "total_komisi": int(p["total_komisi"] or 0),
@@ -2115,6 +2291,7 @@ def kasir():
         uang = payload.get("uang_diterima", 0)
         diskon = payload.get("diskon", 0)
         charge = payload.get("charge", 0)
+        nama_pembeli = (payload.get("nama_pembeli") or "").strip()
         nama_kasir = current_user()["nama"]
         try:
             nomor = (
@@ -2125,6 +2302,7 @@ def kasir():
                 db, nomor, today(), nama_kasir, items,
                 metode=metode, uang_diterima=uang,
                 diskon=diskon, charge=charge,
+                nama_pembeli=nama_pembeli,
             )
             db.commit()
             return jsonify({"ok": True, "id": sid, "nomor": nomor})

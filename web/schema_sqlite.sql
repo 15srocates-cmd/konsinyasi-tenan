@@ -137,6 +137,7 @@ CREATE TABLE IF NOT EXISTS penjualan (
   nomor           TEXT NOT NULL UNIQUE,
   tanggal         TEXT NOT NULL DEFAULT CURRENT_DATE,
   kasir           TEXT,
+  nama_pembeli    TEXT,
   total_penjualan INTEGER NOT NULL DEFAULT 0,
   total_komisi    INTEGER NOT NULL DEFAULT 0,
   metode_bayar    TEXT NOT NULL DEFAULT 'tunai'

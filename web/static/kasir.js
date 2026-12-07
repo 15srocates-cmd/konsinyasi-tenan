@@ -204,12 +204,14 @@ async function simpanBayar() {
     return;
   }
 
+  const namaPembeliEl = document.getElementById('nama-pembeli');
   const payload = {
     items: cart.map(i => ({ barang_id: i.id, qty: i.qty, harga_jual: i.harga })),
     metode_bayar: metode,
     uang_diterima: uang,
     diskon: nilaiDiskon(),
-    charge: nilaiCharge()
+    charge: nilaiCharge(),
+    nama_pembeli: namaPembeliEl ? namaPembeliEl.value.trim() : ''
   };
 
   const res = await fetch('/kasir', {

@@ -24,7 +24,7 @@
         <td>{{ r.tenan }}</td>
         <td>{{ r.kode }}</td>
         <td>{{ r.nama }}</td>
-        <td class="num">{{ r.harga_acuan_tenan | rupiah }}</td>
+        <td class="num">{% if r.aturan_model == 'B' %}-{% else %}{{ r.harga_acuan_tenan | rupiah }}{% endif %}</td>
         <td class="num">{{ r.harga_jual | rupiah }}</td>
         <td class="num"><strong>{{ r.stok }}</strong></td>
         <td>
