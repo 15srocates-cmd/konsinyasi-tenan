@@ -64,7 +64,8 @@ button, .button {
 button:hover, .button:hover { background: #115e59; }
 button.secondary, .button.secondary { background: #e5e7eb; color: #1f2937; }
 button.secondary:hover, .button.secondary:hover { background: #d1d5db; }
-.button.small { padding: 5px 9px; font-size: 12px; }
+.button.small, button.small { padding: 5px 9px; font-size: 12px; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
 button.danger { background: #b91c1c; }
 .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .inline { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
@@ -288,6 +289,42 @@ a.cal-cell:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(15,11
   .kasir-bayar { grid-column: auto; }
 }
 .only-print { display: none; }
+.rp-toolbar {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(130px, 1fr)) auto;
+  gap: 10px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+.rp-pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #eef0f3;
+}
+.rp-pager-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rp-page-label {
+  font-size: 12px;
+  color: #4b5563;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+tbody.rp-init tr:nth-child(n+6) { display: none; }
+@media (max-width: 820px) {
+  .rp-toolbar { grid-template-columns: 1fr 1fr; }
+  .rp-toolbar-cari { grid-column: 1 / -1; }
+}
+@media (max-width: 520px) {
+  .rp-toolbar { grid-template-columns: 1fr; }
+}
 .print-kop {
   border-bottom: 2px solid #1f2937;
   padding-bottom: 10px;

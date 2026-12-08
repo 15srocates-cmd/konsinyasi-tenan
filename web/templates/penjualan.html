@@ -180,31 +180,93 @@
 <div class="card">
   <h2>Riwayat Penjualan</h2>
   {% if rows %}
-  <div class="muted" style="margin-bottom:8px">
+  <div class="muted" style="margin-bottom:10px">
     Klik baris atau nomor nota untuk melihat rincian barang yang dibeli konsumen.
+  </div>
+  <div class="rp-toolbar">
+    <div class="rp-toolbar-cari">
+      <label for="rp-cari">Cari transaksi</label>
+      <input id="rp-cari" type="search" placeholder="Cari no. nota, pembeli, tanggal, atau kasir..." autocomplete="off">
+    </div>
+    <div>
+      <label for="rp-metode">Metode bayar</label>
+      <select id="rp-metode">
+        <option value="">Semua metode</option>
+        <option value="tunai">Tunai</option>
+        <option value="transfer">Transfer</option>
+        <option value="qris">QRIS</option>
+      </select>
+    </div>
+    <div>
+      <label for="rp-urut">Urutkan</label>
+      <select id="rp-urut">
+        <option value="terbaru" selected>Terbaru</option>
+        <option value="terlama">Terlama</option>
+        <option value="terbesar">Nominal terbesar</option>
+        <option value="terkecil">Nominal terkecil</option>
+      </select>
+    </div>
+    <div>
+      <label for="rp-limit">Tampilkan</label>
+      <select id="rp-limit">
+        <option value="5" selected>5 baris</option>
+        <option value="10">10 baris</option>
+        <option value="25">25 baris</option>
+        <option value="50">50 baris</option>
+        <option value="100">100 baris</option>
+        <option value="semua">Semua</option>
+      </select>
+    </div>
+    <div>
+      <label>&nbsp;</label>
+      <button type="button" id="rp-reset" class="secondary" disabled>Reset</button>
+    </div>
   </div>
   <style>
     tr.klik-nota { cursor: pointer; }
     tr.klik-nota:hover td { background: #f3f6fb; }
     tr.klik-nota .nota-link { color: #1f4e78; font-weight: 600; text-decoration: underline; }
   </style>
-  <table>
-    <thead><tr><th>No. nota</th><th>Tanggal</th><th>Pembeli</th><th>Kasir</th><th>Metode</th><th class="num">Subtotal penjualan</th><th class="num">Komisi/Margin</th><th class="num">Hutang bersih</th></tr></thead>
-    <tbody>
-      {% for r in rows %}
-      <tr class="klik-nota" onclick="bukaDetailPenjualan('{{ r.id }}')">
-        <td><span class="nota-link">{{ r.nomor }}</span></td>
-        <td>{{ r.tanggal }}</td>
-        <td>{{ r.nama_pembeli or '-' }}</td>
-        <td>{{ r.kasir or '-' }}</td>
-        <td>{{ r.metode_bayar }}</td>
-        <td class="num">{{ r.total_penjualan | rupiah }}</td>
-        <td class="num">{{ r.total_komisi | rupiah }}</td>
-        <td class="num"><strong>{{ (r.total_penjualan - r.total_komisi) | rupiah }}</strong></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>No. nota</th><th>Tanggal</th><th>Pembeli</th><th>Kasir</th><th>Metode</th><th class="num">Subtotal penjualan</th><th class="num">Komisi/Margin</th><th class="num">Hutang bersih</th></tr></thead>
+      <tbody id="rp-body" class="rp-init">
+        {% for r in rows %}
+        <tr class="klik-nota"
+            data-idx="{{ loop.index0 }}"
+            data-nomor="{{ (r.nomor or '') | lower }}"
+            data-tanggal="{{ (r.tanggal or '') | lower }}"
+            data-pembeli="{{ (r.nama_pembeli or '') | lower }}"
+            data-kasir="{{ (r.kasir or '') | lower }}"
+            data-metode="{{ (r.metode_bayar or '') | lower }}"
+            data-total="{{ r.total_penjualan }}"
+            onclick="bukaDetailPenjualan('{{ r.id }}')">
+          <td><span class="nota-link">{{ r.nomor }}</span></td>
+          <td>{{ r.tanggal }}</td>
+          <td>{{ r.nama_pembeli or '-' }}</td>
+          <td>{{ r.kasir or '-' }}</td>
+          <td>{{ r.metode_bayar }}</td>
+          <td class="num">{{ r.total_penjualan | rupiah }}</td>
+          <td class="num">{{ r.total_komisi | rupiah }}</td>
+          <td class="num"><strong>{{ (r.total_penjualan - r.total_komisi) | rupiah }}</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tbody id="rp-empty-body" style="display:none">
+        <tr><td colspan="8" class="empty" style="text-align:center">Tidak ada transaksi yang cocok dengan pencarian atau filter.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="rp-pager" id="rp-pager">
+    <div id="rp-info" class="muted">Menampilkan data...</div>
+    <div class="rp-pager-btns">
+      <button type="button" id="rp-first" class="secondary small" title="Halaman pertama">&laquo;</button>
+      <button type="button" id="rp-prev" class="secondary small">&larr; Sebelumnya</button>
+      <span id="rp-page-label" class="rp-page-label">1 / 1</span>
+      <button type="button" id="rp-next" class="secondary small">Berikutnya &rarr;</button>
+      <button type="button" id="rp-last" class="secondary small" title="Halaman terakhir">&raquo;</button>
+    </div>
+  </div>
   {% else %}<div class="empty">Belum ada penjualan.</div>{% endif %}
 </div>
 
@@ -348,6 +410,124 @@ document.getElementById('modal-detail-penjualan').addEventListener('click', func
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape') tutupDetailPenjualan();
 });
+
+(function () {
+  var tbody = document.getElementById('rp-body');
+  if (!tbody) return;
+
+  var emptyBody = document.getElementById('rp-empty-body');
+  var inputCari = document.getElementById('rp-cari');
+  var selectMetode = document.getElementById('rp-metode');
+  var selectUrut = document.getElementById('rp-urut');
+  var selectLimit = document.getElementById('rp-limit');
+  var btnReset = document.getElementById('rp-reset');
+  var infoEl = document.getElementById('rp-info');
+  var pageLabel = document.getElementById('rp-page-label');
+  var btnFirst = document.getElementById('rp-first');
+  var btnPrev = document.getElementById('rp-prev');
+  var btnNext = document.getElementById('rp-next');
+  var btnLast = document.getElementById('rp-last');
+
+  var items = Array.prototype.slice.call(tbody.querySelectorAll('tr.klik-nota')).map(function (tr) {
+    var d = tr.dataset;
+    return {
+      el: tr,
+      idx: parseInt(d.idx || '0', 10),
+      total: parseInt(d.total || '0', 10),
+      metode: d.metode || '',
+      hay: ((d.nomor || '') + ' ' + (d.tanggal || '') + ' ' + (d.pembeli || '') + ' ' + (d.kasir || '')).trim()
+    };
+  });
+
+  var page = 1;
+
+  function render() {
+    var q = inputCari.value.trim().toLowerCase();
+    var terms = q ? q.split(/\s+/) : [];
+    var metode = selectMetode.value;
+    var urut = selectUrut.value;
+    var limitVal = selectLimit.value;
+
+    var filtered = items.filter(function (it) {
+      if (metode && it.metode !== metode) return false;
+      for (var i = 0; i < terms.length; i++) {
+        if (it.hay.indexOf(terms[i]) === -1) return false;
+      }
+      return true;
+    });
+
+    if (urut === 'terlama') {
+      filtered.sort(function (a, b) { return b.idx - a.idx; });
+    } else if (urut === 'terbesar') {
+      filtered.sort(function (a, b) { return (b.total - a.total) || (a.idx - b.idx); });
+    } else if (urut === 'terkecil') {
+      filtered.sort(function (a, b) { return (a.total - b.total) || (a.idx - b.idx); });
+    } else {
+      filtered.sort(function (a, b) { return a.idx - b.idx; });
+    }
+
+    var isAll = (limitVal === 'semua');
+    var perPage = isAll ? (filtered.length || 1) : (parseInt(limitVal, 10) || 5);
+    var totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+    if (page > totalPages) page = totalPages;
+    if (page < 1) page = 1;
+
+    var start = (page - 1) * perPage;
+    var end = isAll ? filtered.length : Math.min(start + perPage, filtered.length);
+
+    tbody.classList.remove('rp-init');
+    while (tbody.firstChild) {
+      tbody.removeChild(tbody.firstChild);
+    }
+    var frag = document.createDocumentFragment();
+    for (var j = start; j < end; j++) {
+      frag.appendChild(filtered[j].el);
+    }
+    tbody.appendChild(frag);
+    emptyBody.style.display = filtered.length === 0 ? '' : 'none';
+
+    var isFiltered = Boolean(q || metode);
+    if (filtered.length === 0) {
+      infoEl.textContent = 'Menampilkan 0 dari ' + formatRupiah(items.length) + ' transaksi';
+    } else if (isAll) {
+      infoEl.textContent =
+        'Menampilkan semua ' + formatRupiah(filtered.length) + ' transaksi' +
+        (isFiltered ? ' cocok (total ' + formatRupiah(items.length) + ')' : '');
+    } else {
+      infoEl.textContent =
+        'Menampilkan ' + formatRupiah(start + 1) + '–' + formatRupiah(end) +
+        ' dari ' + formatRupiah(filtered.length) +
+        (isFiltered ? ' transaksi cocok (total ' + formatRupiah(items.length) + ')' : ' transaksi') +
+        ' · Hal ' + formatRupiah(page) + ' / ' + formatRupiah(totalPages);
+    }
+
+    pageLabel.textContent = formatRupiah(page) + ' / ' + formatRupiah(totalPages);
+    btnFirst.disabled = btnPrev.disabled = (isAll || page <= 1 || filtered.length === 0);
+    btnNext.disabled = btnLast.disabled = (isAll || page >= totalPages || filtered.length === 0);
+    btnReset.disabled = !(q || metode || urut !== 'terbaru' || limitVal !== '5');
+  }
+
+  inputCari.addEventListener('input', function () { page = 1; render(); });
+  selectMetode.addEventListener('change', function () { page = 1; render(); });
+  selectUrut.addEventListener('change', function () { page = 1; render(); });
+  selectLimit.addEventListener('change', function () { page = 1; render(); });
+
+  btnReset.addEventListener('click', function () {
+    inputCari.value = '';
+    selectMetode.value = '';
+    selectUrut.value = 'terbaru';
+    selectLimit.value = '5';
+    page = 1;
+    render();
+  });
+
+  btnFirst.addEventListener('click', function () { page = 1; render(); });
+  btnPrev.addEventListener('click', function () { if (page > 1) { page--; render(); } });
+  btnNext.addEventListener('click', function () { page++; render(); });
+  btnLast.addEventListener('click', function () { page = 999999; render(); });
+
+  render();
+})();
 </script>
 
 {% endblock %}
